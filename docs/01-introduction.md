@@ -82,8 +82,18 @@ flowchart TD
 
 ---
 
-## 6. Project Scope & Deliverables
+## 6. Project Scope, Timeline & 10-Day Sprint Deadline
 
+- **Sprint Duration:** **10 Days** (Start: November 30, 2026 $\rightarrow$ Final Handover: December 10, 2026)
+- **Hard Delivery Deadline:** **December 10, 2026**
+
+### Core Deliverables:
 1. **System Specifications & Architecture:** Complete HLD, LLD, Database Schema, API Contracts, Wireframes, and Security & Performance guidelines.
-2. **Phase 1-6 Engineering Roadmap:** Iterative delivery model spanning initial auth seeds, ticket routing, student PWA, staff queue, HOD analytics, email alerts, and the 2-week live campus pilot.
-3. **Team Division & Governance:** Structured 4-person team workflow pairing experienced developers with first-year students to guarantee code quality, mentorship, and high delivery velocity.
+2. **Phase 1–6 Engineering Roadmap (10 Days):**
+   - **Days 1–2 (Nov 30 – Dec 01):** Repo init, Auth (JWT/RBAC), DB seed data (5 depts, 15 categories, 5 demo accounts), Animated Landing Page.
+   - **Days 3–4 (Dec 02 – Dec 03):** Ticket backend with category auto-routing, status machine, comments, and reopen endpoint.
+   - **Days 5–6 (Dec 04 – Dec 05):** Student mobile screens, photo uploads to Cloudinary, and live ticket tracking.
+   - **Days 7–8 (Dec 06 – Dec 07):** Staff department queue, HOD oversight dashboard (overdue in red), and monthly CSV export.
+   - **Day 9 (Dec 08):** Nodemailer transactional emails, 48-hour SLA cron alert watcher, and 5-ticket/day rate limiter.
+   - **Day 10 (Dec 09 – Dec 10):** Cloud deployment to Render & Vercel, live DRIEMS campus pilot, and final project demo.
+3. **Team Division & Governance:** Structured 4-person team workflow pairing experienced developers (Ankit & Pragyan) with first-year students (SK & Gourav) to guarantee code quality, mentorship, and high delivery velocity.
