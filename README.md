@@ -82,11 +82,15 @@ Complete engineering, design, and operational documents are available in the [`d
 
 ---
 
-## Core Team Rules
+## Strict Engineering Rules (Mandatory for Developers & AI Agents)
 
-- **Role Verification:** Every protected endpoint checks the user's role.
-- **Rate Limit:** Ticket creation throttled to **5 per student per day**.
-- **Input Validation:** Strict validation schemas on all inputs.
-- **Secrets:** Never commit passwords or API keys. Use `.env` locally; commit only `.env.example`.
-- **Git Hygiene:** Nobody pushes to `main`. One task = one branch = one pull request (< 300 changed lines), with 1 teammate approval before Squash and Merge.
-- **Help Policy:** Stuck for more than half a day? Ask. Be kind and specific in code reviews.
+See full specification in [docs/09-rules-and-workflow.md](file:///c:/Users/ankit/OneDrive/Documents/GitHub/Campus-Helpdesk/docs/09-rules-and-workflow.md):
+
+1. **Main Branch Protection:** Nobody pushes directly to `main`. All work must be done on isolated branches (`feature/*`, `fix/*`).
+2. **Strict PR Size Limit:** Every Pull Request must be **strictly under 300 changed lines** ($\Delta = \text{Insertions} + \text{Deletions} < 300$). Large tasks must be split into sub-PRs.
+3. **Merge Strategy:** **Squash and Merge ONLY**. Never create standard merge commits.
+4. **Immediate Cleanup:** Delete feature branches immediately after merging (both locally and on GitHub).
+5. **Zero Credentials in Git:** Never commit `.env`, passwords, or API keys. Commit only `.env.example`.
+6. **Rate Limiting:** Ticket creation is strictly limited to **5 tickets per student per calendar day**.
+7. **Role Verification (RBAC):** Every protected endpoint must check user roles (`student`, `staff`, `hod`).
+8. **The 4-Hour Blocker Rule:** Stuck on a bug for more than 4 hours? Escalate to senior mentors (Ankit / Pragyan) immediately.

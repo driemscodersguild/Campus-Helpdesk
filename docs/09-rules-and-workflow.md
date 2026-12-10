@@ -1,95 +1,151 @@
-# Campus Helpdesk — Team Rules & Git Workflow
+# Campus Helpdesk — Strict Engineering Rules & Git Protocol
 
-## 1. Core Engineering & Security Rules
-
-All members of the Campus Helpdesk development team (Ankit, Pragyan, SK, and Gourav) must adhere to these foundational rules without exception:
-
-| Rule Category | Mandatory Directive | Enforcement Mechanism |
-| :--- | :--- | :--- |
-| **Role Authorization** | Every protected endpoint must check and enforce the user's role (`student`, `staff`, `hod`). | Automated RBAC middleware (`role.middleware.js`). Unprotected routes fail CI tests. |
-| **Abuse Prevention** | Rate limit ticket creation to **maximum 5 tickets per student per day**. | Pre-creation database check & 429 response interceptor. |
-| **Input Validation** | Validate and sanitize all user input before processing. | Strict Zod schemas on every request payload. |
-| **Secrets & Credentials** | **Never commit passwords, JWT secrets, or API keys** to GitHub. | `.env` listed in `.gitignore`. Commit only `.env.example`. Pre-commit hooks block secret patterns. |
-| **Main Branch Integrity** | **Nobody pushes directly to `main`**. All changes go through branches and PRs. | GitHub branch protection rules enabled on `main`. Direct pushes disabled. |
-| **PR Size Limits** | One task = One branch = One Pull Request, strictly **under 300 changed lines**. | PRs larger than 300 lines will be requested to be split into smaller units. |
-| **Peer Reviews** | Every PR requires **at least one teammate approval** before Squash and Merge. | Enforced by GitHub PR branch protection settings. |
-| **Escalation & Help** | **Stuck for more than half a day (4 hours)? Ask immediately.** | Slack/WhatsApp team ping; Ankit or Pragyan will schedule a 15-min pairing session. |
-| **Code Review Culture** | **Be kind, constructive, and specific** in pull request reviews. | Review comments must highlight the "why" and offer clear improvement suggestions. |
+> **PURPOSE OF THIS DOCUMENT:**  
+> This document defines the **non-negotiable, strict rules** governing all code, commits, and pull requests in the Campus Helpdesk repository.  
+> **Target Audience:** All human developers (**Ankit, Pragyan, SK, Gourav**) and **ANY AI Coding Agent** (Antigravity, Cursor, Copilot, Claude, etc.) operating in this workspace.  
+> **Rule Enforcement:** Zero ambiguity. If a rule is violated, the pull request will be rejected.
 
 ---
 
-## 2. Standard Git Workflow & Branching Strategy
+## 1. Summary of Non-Negotiable Directives
 
-```mermaid
-gitGraph
-    commit id: "Initial setup"
-    branch feature/student-form
-    checkout feature/student-form
-    commit id: "Add category dropdown"
-    commit id: "Add photo upload input"
-    checkout main
-    merge feature/student-form id: "Squash & Merge PR #1"
-    branch feature/auth-middleware
-    checkout feature/auth-middleware
-    commit id: "Add JWT verify middleware"
-    commit id: "Add role guard check"
-    checkout main
-    merge feature/auth-middleware id: "Squash & Merge PR #2"
+```
++-----------------------------------------------------------------------------------------+
+|                               STRICT GOVERNANCE MATRIX                                  |
++--------------------+-------------------------------------------+------------------------+
+| Rule               | Exact Requirement                         | Permitted Tolerance    |
++--------------------+-------------------------------------------+------------------------+
+| 1. Main Branch     | NEVER push directly to `main`.            | ZERO. Direct push = ❌ |
+| 2. PR Line Limit   | Strictly UNDER 300 changed lines per PR.  | Total diff < 300 lines |
+| 3. Unit of Work    | 1 Task = 1 Branch = 1 Pull Request.       | No mixed tasks.        |
+| 4. Merge Method    | "Squash and Merge" ONLY.                  | No merge commits.      |
+| 5. Branch Cleanup  | Delete feature branch immediately after.  | Mandatory cleanup.     |
+| 6. Credentials     | NEVER commit `.env`, passwords, or keys.  | Zero credentials in git|
+| 7. Rate Limiting   | Enforce 5 tickets per student per day.    | Hard limit in backend. |
+| 8. Peer Approval   | Minimum 1 teammate review before merge.   | Cannot self-merge.     |
+| 9. Blocker Policy  | Stuck for > 4 hours? Escalate to senior.  | Max 4h solitary debug. |
++--------------------+-------------------------------------------+------------------------+
 ```
 
-### 2.1. Step-by-Step Command Cheatsheet
+---
 
-Whenever beginning work on a new feature or bugfix:
+## 2. The Strict "< 300 Lines" Rule (Exact Definition)
 
+### 2.1. Mathematical Formula
+Every Pull Request must satisfy:
+$$\Delta = \text{Insertions} + \text{Deletions} < 300 \text{ lines}$$
+
+Measured by running:
 ```bash
-# 1. Ensure your local main branch is completely up to date
+git diff --stat origin/main
+```
+
+### 2.2. What Counts Towards the 300-Line Limit
+- **ALL handwritten source code:** `.js`, `.jsx`, `.ts`, `.tsx`, `.css`, `.sql`, `.html`, `.json` (config files).
+- If your PR shows `250 insertions(+), 60 deletions(-)`, that equals **310 lines** $\rightarrow$ **REJECTED. MUST BE SPLIT.**
+
+### 2.3. Legitimate Exceptions (What Is Excluded)
+1. **Auto-generated lockfiles:** `package-lock.json`, `pnpm-lock.yaml`, or `yarn.lock`.
+2. **Third-party library bundles / assets:** SVG icons, fonts.
+3. **Initial project documentation setup:** Bootstrap documentation suites created in milestone setup.
+4. *Everything else must stay under 300 lines without exception.*
+
+### 2.4. How to Handle Large Tasks (The Splitting Protocol)
+If a feature naturally requires 600 lines, **you must never create a 600-line PR**. Split it into sequential sub-PRs:
+- **Part 1 (PR #1 < 300 lines):** Data model, schema, validation schemas, and database migrations.
+- **Part 2 (PR #2 < 300 lines):** Express controller, service logic, and API routes.
+- **Part 3 (PR #3 < 300 lines):** React UI components and form view.
+
+---
+
+## 3. Strict Branching & Commit Workflow
+
+```mermaid
+flowchart TD
+    Main[main branch\nAlways stable & deployable] -->|1. git checkout -b feature/name| FeatureBranch[Isolated Feature Branch]
+    FeatureBranch -->|2. Write Code| LocalDev[Local Development]
+    LocalDev -->|3. git diff --stat origin/main| CheckSize{Changed lines < 300?}
+    CheckSize -- "No (>= 300 lines)" --> SplitTask[Split task into smaller sub-PRs]
+    SplitTask --> LocalDev
+    CheckSize -- "Yes (< 300 lines)" --> PushBranch[git push -u origin feature/name]
+    PushBranch --> OpenPR[Open Pull Request on GitHub]
+    OpenPR --> PeerReview{Teammate Review}
+    PeerReview -- "Changes Requested" --> LocalDev
+    PeerReview -- "Approved" --> SquashMerge[Squash and Merge into main]
+    SquashMerge --> DeleteBranch[Delete Feature Branch\nLocally & Remotely]
+    DeleteBranch --> Main
+```
+
+### 3.1. Exact Terminal Commands (Follow In Order)
+```bash
+# Step 1: Always start from a clean, up-to-date main
 git checkout main
 git pull origin main
 
-# 2. Create and switch to your feature branch
+# Step 2: Create a feature branch with proper naming
 git checkout -b feature/<task-name>
-# Examples:
-#   git checkout -b feature/ticket-form
-#   git checkout -b feature/48h-sla-cron
-#   git checkout -b feature/seed-departments
+# Acceptable prefixes: feature/*, fix/*, test/*, docs/*
 
-# 3. Stage changes and write a clear, imperative commit message
+# Step 3: Write code and check diff line count
+git diff --stat origin/main
+
+# Step 4: Stage and commit with a clear, imperative message
 git add .
-git commit -m "Add ticket form with photo upload and category picker"
+git commit -m "Add category auto-routing logic and department mapping"
 
-# 4. Push the branch to GitHub
+# Step 5: Push to GitHub
 git push -u origin feature/<task-name>
 
-# 5. Open a Pull Request on GitHub and assign a peer reviewer
+# Step 6: Go to GitHub UI -> Open Pull Request -> Tag Reviewer
 ```
 
 ---
 
-## 3. Branch Naming Conventions
+## 4. Strict Merge & Cleanup Protocol
 
-- **New Features:** `feature/<short-description>` (e.g., `feature/ticket-form`, `feature/staff-queue`)
-- **Bug Fixes:** `fix/<short-description>` (e.g., `fix/sla-cron-timezone`, `fix/rate-limit-check`)
-- **Testing & QA:** `test/<short-description>` (e.g., `test/ticket-api-integration`)
-- **Documentation:** `docs/<short-description>` (e.g., `docs/api-specs`)
-
----
-
-## 4. Pull Request (PR) Quality Checklist
-
-Before submitting a Pull Request for review, verify:
-- [ ] PR changes are under 300 lines of code.
-- [ ] No `.env`, secret keys, or local database credentials are included.
-- [ ] Code follows standard formatting and includes no unused imports or commented-out code.
-- [ ] Added or updated endpoints have been verified using Postman or unit tests.
-- [ ] PR description clearly explains:
-  - What was changed
-  - How to test it locally
-  - Screenshot of UI or terminal output (if applicable)
+1. **Squash and Merge Only:**
+   - In the GitHub PR interface, **never** click standard "Create a merge commit".
+   - Click the dropdown arrow $\blacktriangledown$ next to the merge button and select **"Squash and merge"**.
+   - This condenses all minor commits on your feature branch into **one clean, single atomic commit on `main`**.
+2. **Immediate Branch Deletion:**
+   - As soon as the PR is merged, click the **"Delete branch"** button on GitHub.
+   - Locally, clean up your machine immediately:
+     ```bash
+     git checkout main
+     git pull origin main
+     git branch -d feature/<task-name>
+     ```
 
 ---
 
-## 5. Peer Review Guidelines
+## 5. Security & Credentials Directives
 
-- **For Senior Developers (Ankit & Pragyan):** Review PRs from SK and Gourav with educational guidance. Explain architectural principles, point out edge cases (e.g., null pointers, unhandled async rejections), and validate adherence to the 300-line rule.
-- **For 1st-Year Students (SK & Gourav):** Review PRs from Ankit and Pragyan to understand how senior code is written, ask questions in comments whenever something is unfamiliar, and test the branch locally before approving.
-- **Merge Strategy:** Always select **Squash and Merge** on GitHub to maintain a clean, linear git history on the `main` branch.
+1. **The `.env` Rule:**
+   - The `.env` file containing database passwords, Cloudinary secrets, and JWT secrets **MUST NEVER BE COMMITTED**.
+   - `.env` is listed in the root `.gitignore`.
+   - Only `.env.example` with blank/placeholder values is committed to version control.
+2. **Hardcoded Secrets:**
+   - Writing API keys, JWT secrets, or DB passwords directly inside `.js` or `.jsx` files is strictly prohibited.
+   - All credentials must be loaded via `process.env.<VAR_NAME>`.
+
+---
+
+## 6. AI Agent Operating Constraints (Mandatory for AI Assistants)
+
+Any AI assistant or autonomous coding agent (Antigravity, Cursor, Copilot, Claude Code, etc.) operating on this repository **MUST** adhere to the following rules:
+
+| AI Constraint | Rule Requirement |
+| :--- | :--- |
+| **No Direct Main Edits** | An AI agent must never commit or push directly to `main`. Changes must be branched. |
+| **Enforce < 300 Lines** | When generating code, an AI agent must not create massive single-file dumps. It must keep modifications modular and verify `git diff --stat origin/main < 300`. |
+| **Modular File Placement** | Never dump all code into one giant `index.js` or `App.jsx`. Backend code must strictly use `controllers/`, `services/`, `repositories/`, `middlewares/`. Frontend code must strictly use `components/`, `pages/`, `services/`. |
+| **No Overwriting Configs** | Do not overwrite database credentials or delete existing documentation without explicit user confirmation. |
+| **Role-Based Guards Required** | Every new protected backend endpoint generated by an AI agent must include `authMiddleware` and `roleMiddleware(['student'])` (or appropriate roles). |
+| **Rate Limit Preservation** | Any modification to ticket creation endpoints must retain the **5 tickets/student/day** limit check. |
+
+---
+
+## 7. Escalation & Code Review Culture
+
+- **The 4-Hour Rule:** If any developer (especially 1st-year students SK and Gourav) is stuck on a bug or blocker for more than **4 hours (half a day)**, they are required to stop solitary debugging and ping their senior mentor (Ankit or Pragyan).
+- **Constructive Reviews:** Reviewers must be kind, clear, and specific. Explain *why* a change is suggested and provide code examples where applicable.
