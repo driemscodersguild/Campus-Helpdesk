@@ -1,0 +1,43 @@
+// Zod schemas for every request body (docs/10 §5.1 step 1, bodies per docs/06).
+const { z } = require('zod');
+
+const loginSchema = z.object({
+  email: z.string().trim().email('Invalid email address'),
+  password: z.string().min(1, 'Password is required')
+});
+
+// POST /tickets arrives as multipart/form-data, so IDs arrive as strings → coerce.
+const ticketCreateSchema = z.object({
+  title: z.string().trim().min(5, 'Title must be at least 5 characters').max(150),
+  description: z.string().trim().min(10, 'Description must be at least 10 characters').max(2000),
+  room: z.string().trim().min(2, 'Room must be at least 2 characters').max(50),
+  categoryId: z.coerce.number().int().positive('categoryId must be a positive integer')
+});
+
+const commentSchema = z.object({
+  comment: z.string().trim().min(2, 'Comment must be at least 2 characters').max(2000)
+});
+
+const reopenSchema = z.object({
+  reason: z.string().trim().min(10, 'Reason must be at least 10 characters').max(500)
+});
+
+// Staff may only move tickets through claim/progress/resolve (docs/06 §5.2).
+const statusUpdateSchema = z.object({
+  status: z.enum(['ASSIGNED', 'IN_PROGRESS', 'RESOLVED']),
+  comment: z.string().trim().min(3, 'Note must be at least 3 characters').max(1000).optional()
+});
+
+// Shared by /tickets/:id, /notifications/:id/read, etc.
+const idParamSchema = z.object({
+  id: z.coerce.number().int().positive('id must be a positive integer')
+});
+
+module.exports = {
+  loginSchema,
+  ticketCreateSchema,
+  commentSchema,
+  reopenSchema,
+  statusUpdateSchema,
+  idParamSchema
+};
