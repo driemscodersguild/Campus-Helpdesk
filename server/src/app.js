@@ -4,7 +4,7 @@ const helmet = require('helmet');
 
 const errorHandler = require('./middlewares/errorHandler.middleware');
 const { success } = require('./utils/response.util');
-const { FRONTEND_URL } = require('./config/constants');
+const { FRONTEND_URL, API_PREFIX } = require('./config/constants');
 
 const app = express();
 
@@ -17,11 +17,9 @@ app.get('/health', (req, res) =>
   success(res, { status: 'UP' }, 'Campus Helpdesk API is healthy')
 );
 
-// Route modules are mounted in later PRs:
-// app.use('/api/v1/auth', require('./routes/auth.routes'));
-// app.use('/api/v1/tickets', require('./routes/ticket.routes'));
-// app.use('/api/v1/staff', require('./routes/staff.routes'));
-// app.use('/api/v1/admin', require('./routes/admin.routes'));
+// API routes (docs/06 base URL: /api/v1)
+app.use(`${API_PREFIX}/auth`, require('./routes/auth.routes'));
+app.use(`${API_PREFIX}/categories`, require('./routes/category.routes'));
 
 // 404 for unknown routes
 app.use((req, res) => {
