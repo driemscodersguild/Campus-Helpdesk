@@ -61,86 +61,189 @@ The project delivers through **5 steps**.
 
 ## 5. Member-Wise Task Checklists
 
+> **How to use:** tick `- [x]` when a task is done and verified by the testing owner for that step. A step is "delivered" only when every box in it is ticked and its acceptance test (Section 4) passes.
+
 ### 5.1. Ankit — Backend Development
 
-**Step 1**
-- Initialize Express.js project structure (`controllers`, `services`, `repositories`, `middlewares`)
-- Set up NeoDB PostgreSQL connection pool (`pg.Pool`) and SSL configuration
-- Implement JWT sign and verify utilities (`token.util.js`)
-- Build `auth.middleware.js` and `role.middleware.js` to guard endpoints based on roles (`student`, `staff`, `hod`)
+**Step 1 — Project setup, database, auth & roles**
+- [ ] Initialize `server/package.json` with all runtime deps (express, pg, zod, bcrypt, jsonwebtoken, dotenv, helmet, cors, multer, cloudinary, nodemailer, node-cron, uuid) and scripts (`dev` via nodemon, `start`)
+- [ ] Create the docs/12 folder skeleton: `src/config`, `src/routes`, `src/controllers`, `src/services`, `src/repositories`, `src/middlewares`, `src/cron`, `src/utils`
+- [ ] Create `server.js` entry point (HTTP listener + graceful shutdown on `SIGTERM`/`SIGINT`)
+- [ ] Create `src/app.js` (helmet, cors, JSON body parser, `/api` route mounting, centralized error handler)
+- [ ] Create `src/config/db.js` — `pg.Pool` using `DATABASE_URL` from `.env`, SSL enabled, `max: 10`, `connectionTimeoutMillis: 2000`
+- [ ] Verify pool connectivity against Neon with `SELECT 1`
+- [ ] Create `src/config/constants.js` — status enums (`OPEN`, `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`), role names (`student`, `staff`, `hod`), 48h SLA interval
+- [ ] Execute DDL from docs/05: 6 tables (`departments`, `users`, `ticket_categories`, `tickets`, `ticket_comments`, `notifications`) with all foreign keys and cascades
+- [ ] Create the 5 performance indexes from docs/05 (`idx_tickets_student_date`, `idx_tickets_dept_status`, `idx_tickets_sla_breach`, `idx_notifications_user_unread`, `idx_comments_ticket_created`)
+- [ ] Write and run seed script: 5 departments, 15 categories, 3 staff, 1 HOD, demo students (hand output to SK for verification)
+- [ ] Implement `src/utils/token.util.js` — JWT `sign`/`verify` using `JWT_SECRET` and `JWT_EXPIRES_IN`
+- [ ] Implement `src/utils/validation.schemas.js` — Zod schemas for every request body (login, ticket create, comment, reopen, status update, notification read)
+- [ ] Build `src/middlewares/auth.middleware.js` — parse `Authorization: Bearer`, verify JWT, attach `req.user`, 401 on failure
+- [ ] Build `src/middlewares/role.middleware.js` — RBAC guard factory for `student` / `staff` / `hod`
+- [ ] Build `src/middlewares/errorHandler.middleware.js` — standard envelope `{ success: false, error: { code, message, details } }`
+- [ ] Build `POST /api/auth/login` (controller → service → repository, bcrypt compare, JWT issue)
+- [ ] Build `GET /api/auth/me` (returns profile from valid token)
+- [ ] Build `GET /api/categories` metadata endpoint
+- [ ] Deliver test credentials + login smoke results to SK (acceptance: student, staff, HOD all log in)
 
-**Step 2**
-- Implement ticket auto-routing service (`routing.service.js`) mapping categories to department queues
-- Implement urgent/safety escalation logic (immediate critical priority)
-- Build ticket state machine validation logic in `ticket.service.js`
+**Step 2 — Ticket backend**
+- [ ] Create `src/repositories/ticket.repo.js` — parameterized SQL for insert/select/update of tickets and comments
+- [ ] Create `src/repositories/department.repo.js`, `user.repo.js`, `category.repo.js`, `notification.repo.js`
+- [ ] Implement `src/services/routing.service.js` — map each of the 15 categories to its department queue
+- [ ] Implement urgent/safety escalation — flagged categories get immediate `CRITICAL` priority + notification row
+- [ ] Build ticket state machine in `src/services/ticket.service.js` — reject illegal transitions (e.g., `CLOSED → IN_PROGRESS`)
+- [ ] Build `POST /api/tickets` — create ticket, auto-route to department, write notification for staff
+- [ ] Build `GET /api/tickets` — paginated list of the student's own tickets only
+- [ ] Build `GET /api/tickets/:id` — detail with comments; 403 if requester is not owner/staff-of-dept/HOD
+- [ ] Build `POST /api/tickets/:id/comments` — append comment + notify the other party
+- [ ] Build `POST /api/tickets/:id/reopen` — only from `RESOLVED`/`CLOSED`, only by the student, with reason
+- [ ] Build `GET /api/staff/queue` — department queue with status filters (`OPEN`, `ASSIGNED`, `IN_PROGRESS`)
+- [ ] Build `PATCH /api/staff/tickets/:id` — claim (assignee) + status update with technician notes
+- [ ] Build `GET /api/admin/tickets` — campus-wide view for HOD dashboard with overdue flag (>48h)
+- [ ] Build `GET /api/notifications` and `PATCH /api/notifications/:id/read`
+- [ ] Deliver full ticket-CRUD + routing Postman scenarios to SK (acceptance: created ticket lands in correct dept queue)
 
-**Step 4**
-- Build `GET /admin/reports/monthly` data aggregation query calculating average resolution time and breach percentages
-- Implement secure streaming CSV generation for the HOD report
+**Step 3 — Photo upload support (backend side)**
+- [ ] Create `src/config/cloudinary.js` — upload config from `CLOUDINARY_*` env vars
+- [ ] Build `src/middlewares/upload.middleware.js` — multer memory buffer, 5MB limit, `image/*` only, clear 413/415 errors
+- [ ] Wire photo attachment into `POST /api/tickets` (store secure URL, never raw bytes in DB)
+- [ ] Reject oversized / non-image uploads with the standard error envelope (hand test cases to SK)
 
-**Step 5**
-- Configure Nodemailer with Gmail SMTP and connection pooling
-- Build the 48-Hour SLA Watcher cron job (`slaWatcher.job.js`) running every 30 minutes with row-level locking (`SKIP LOCKED`)
-- Implement rate-limiting middleware (maximum 5 tickets per student per day)
+**Step 4 — HOD reporting & CSV export**
+- [ ] Build `GET /api/admin/reports/monthly` aggregation — average resolution time, counts by status, SLA breach %, per-department breakdown
+- [ ] Implement `src/utils/csvExporter.util.js` — streaming CSV generation (no full string in memory)
+- [ ] Build `GET /api/admin/reports/monthly/csv` — `text/csv` download, HOD-only guard
+- [ ] Verify all admin routes reject `staff` and `student` tokens (403)
+
+**Step 5 — Email, SLA cron, rate limiting, hardening**
+- [ ] Create `src/config/mailer.js` — Nodemailer transporter (Gmail SMTP, connection pooling enabled)
+- [ ] Build `src/services/email.service.js` — templates: status change → student, assignment → staff, SLA breach → HOD
+- [ ] Trigger email on every status change (fire-and-forget with logged failures, never block the response)
+- [ ] Build `src/cron/slaWatcher.job.js` — node-cron every 30 min, `SELECT ... FOR UPDATE SKIP LOCKED`, escalate tickets older than 48h, write notification + email to HOD
+- [ ] Build `src/middlewares/rateLimiter.middleware.js` — max 5 tickets per student per calendar day
+- [ ] Final validation pass — every endpoint has a Zod schema; every error returns the standard envelope
+- [ ] Add 404 handler for unknown API routes + confirm graceful shutdown closes pool and cron cleanly
+- [ ] Full regression run with SK against the Postman collection (acceptance: status-change emails arrive, >48h tickets turn red in dashboard)
 
 ---
 
 ### 5.2. Pragyan — Frontend Development
 
-**Step 1**
-- Scaffold React 18 + Vite frontend with Tailwind CSS and Framer Motion
-- Configure `vite-plugin-pwa` with `manifest.webmanifest` (app icons, theme color, standalone mode)
-- Set up React Router v6 with public landing page (`/`), public auth (`/login`), and Role-Based Route Guards (`<ProtectedRoute role="student" />`)
-- Setup code splitting (`React.lazy`) so the animated landing page and dashboards are decoupled from the core student shell
-- Configure global Axios / Fetch client with automatic Bearer token injection and 401 redirect
+**Step 1 — Frontend scaffold, routing & auth shell**
+- [ ] Scaffold `client/` with Vite + React 18 (`npm create vite`)
+- [ ] Install and configure Tailwind CSS (design tokens from docs/07 wireframes)
+- [ ] Install Framer Motion and set up the animation primitive components
+- [ ] Configure `vite.config.js` — PWA plugin, dev proxy `/api` → `http://localhost:5000`
+- [ ] Create `public/manifest.webmanifest` (app icons, theme color, `standalone` display) + `public/sw.js` offline cache
+- [ ] Set up React Router v6 route map: `/` (public), `/login` (public), `/report`, `/my-tickets` (student), `/staff/queue` (staff/hod), `/admin/dashboard` (hod)
+- [ ] Build `routes/PrivateRoute.jsx` — redirect to `/login` when no token
+- [ ] Build `routes/RoleGuard.jsx` — role-based access (`student` / `staff` / `hod`)
+- [ ] Configure code splitting with `React.lazy` + `<Suspense>` (landing page decoupled from student shell)
+- [ ] Build `api/axiosInstance.js` — base URL from `VITE_API_URL`, automatic `Authorization: Bearer` injection, 401 → logout + redirect
+- [ ] Build `api/endpoints.js` — one constant per backend endpoint from docs/06
+- [ ] Build `state/authStore.js` (Zustand, persisted session/token) and `state/ticketStore.js` (tickets cache + unread badge)
+- [ ] Build animated `LandingPage` shell — Hero, About, Contact sections with scroll animations
+- [ ] Build `Login.jsx` wired to `POST /api/auth/login`; store token; route by role on success
+- [ ] Deliver to Gourav: login works for all 3 roles, landing page renders (acceptance for Step 1)
 
-**Step 3**
-- Architect student state management (Zustand or React Context) for ticket caching
-- Implement Cloudinary direct photo upload / stream handler on the frontend
+**Step 3 — Student screens**
+- [ ] Build `ReportTicket.jsx` form — title, description, category dropdown (from `GET /api/categories`), room number, photo upload, client-side validation mirroring backend Zod rules
+- [ ] Implement Cloudinary direct photo upload with progress indicator; attach returned URL to ticket payload
+- [ ] Build `MyTickets.jsx` list — status badges, relative timestamps, pull-to-refresh
+- [ ] Build ticket detail view with status stepper (OPEN → ASSIGNED → IN_PROGRESS → RESOLVED) and comment thread
+- [ ] Build comment composer + reopen dialog (reason required) wired to backend endpoints
+- [ ] Polish landing page interactive sections — must hold 60fps (hand perf test to Gourav)
+- [ ] Deliver to Gourav: full ticket submitted from a real phone browser (acceptance for Step 3)
 
-**Step 4**
-- Build Staff Department Queue screen (`/staff/queue`) with status filtering tabs (`OPEN`, `ASSIGNED`, `IN_PROGRESS`)
-- Build Ticket Action Drawer for staff to claim tickets and update status with technician notes
-- Build HOD Analytics Dashboard (`/admin/dashboard`) with red visual badges for overdue tickets (> 48h)
-- Implement "Download Monthly Report (CSV)" button with client-side blob download trigger
+**Step 4 — Staff queue & HOD dashboard**
+- [ ] Build `StaffQueue.jsx` — status filter tabs (`OPEN` / `ASSIGNED` / `IN_PROGRESS`), department-scoped cards
+- [ ] Build Ticket Action Drawer — claim ticket, change status, add technician note (PATCH endpoint)
+- [ ] Build `HODDashboard.jsx` — campus-wide stats, per-department breakdown from `GET /api/admin/tickets`
+- [ ] Add red overdue badges for tickets >48h (`is_escalated` / age calc) with Framer Motion emphasis animation
+- [ ] Build "Download Monthly Report (CSV)" button — fetch blob from `/api/admin/reports/monthly/csv`, client-side download trigger
+- [ ] Deliver to Gourav: staff claims and resolves a ticket; HOD sees overdue turn red (acceptance for Step 4)
 
-**Step 5**
-- Build global 404, 500 error boundaries and offline indicator banner
-- Implement in-app notification center bell icon with unread badge count
+**Step 5 — Notifications, error states, offline**
+- [ ] Build global error boundaries — 404 page, 500 fallback with retry
+- [ ] Build offline indicator banner (PWA `online`/`offline` events + SW status)
+- [ ] Build notification center — bell icon, unread count badge, dropdown list wired to `GET /api/notifications`
+- [ ] Implement "mark as read" optimistic update (`PATCH /api/notifications/:id/read`)
+- [ ] Final accessibility + responsive pass on all screens (mobile-first per docs/07)
 
 ---
 
 ### 5.3. SK — Backend Testing
 
-**Step 1**
-- Test `POST /auth/login` endpoint using Postman and document test credentials
-- Verify NeoDB PostgreSQL database seeding using `psql` or pgAdmin
+**Step 1 — Auth & database verification**
+- [ ] Test `POST /api/auth/login` in Postman for all 3 roles (student, staff, HOD) — assert token shape, `expiresIn`, and role in payload
+- [ ] Test `GET /api/auth/me` with valid, missing, and malformed tokens (expect 200 / 401 / 401)
+- [ ] Test wrong password and unknown email responses (assert no user enumeration leak)
+- [ ] Verify seed data with `psql`: exactly 5 departments, 15 categories, 3 staff, 1 HOD, demo students
+- [ ] Verify all 6 tables exist with correct foreign keys; verify the 5 indexes exist (`\di`)
+- [ ] Document test credentials in the Postman collection README (never commit real secrets)
 
-**Step 2**
-- Build and export a complete Postman Collection covering all ticket CRUD and routing scenarios
+**Step 2 — Ticket CRUD & routing collection**
+- [ ] Build Postman collection covering `POST /api/tickets` happy path — assert ticket created, correct `department_id` auto-routed from category
+- [ ] Add tests for `GET /api/tickets` (own tickets only) and `GET /api/tickets/:id` (owner vs stranger → 403)
+- [ ] Add tests for `POST /api/tickets/:id/comments` and `POST /api/tickets/:id/reopen`
+- [ ] Add tests for staff endpoints: `GET /api/staff/queue` (status filters) and `PATCH /api/staff/tickets/:id` (claim + status change)
+- [ ] Add tests for HOD endpoints: `GET /api/admin/tickets` and rejection of staff/student tokens (403)
+- [ ] Add tests for notifications: `GET /api/notifications`, `PATCH /api/notifications/:id/read`
+- [ ] Run all 5 ticket states through the state machine — assert illegal transitions return 409/422
+- [ ] Export collection + environment to `docs/` or `tests/postman/` for the team
 
-**Step 3**
-- Test multipart/form-data upload for photo attachments
-- Test edge cases: ticket title too short, invalid category ID, missing room number
+**Step 3 — Uploads & edge cases**
+- [ ] Test `multipart/form-data` photo upload: valid image (200), >5MB (413), non-image file (415), missing file (400)
+- [ ] Edge cases on ticket create: title < 5 chars, invalid `category_id`, missing `room_number`, missing required field — each returns 422 with `details[]`
+- [ ] Test rate-limit middleware absence at this stage noted; re-test in Step 4
+- [ ] Fuzz check: SQL injection attempts in text fields return safely (parameterized queries hold)
 
-**Step 4**
-- Write backend unit tests for the 5-ticket daily rate limiter
-- Verify that staff can only see tickets belonging to their own department
+**Step 4 — Authorization & rate limiting**
+- [ ] Write unit tests for the 5-tickets-per-student-per-day rate limiter (5th ok, 6th blocked, resets next day)
+- [ ] Verify staff isolation: staff A cannot see or PATCH tickets of department B (403)
+- [ ] Verify HOD-only routes reject `staff` and `student` tokens
+- [ ] Verify student cannot reopen another student's ticket
+- [ ] Regression: re-run the full Step 2 collection after Step 4 code lands
 
-**Step 5**
-- Test Nodemailer sending using Gmail test accounts or Ethereal test inbox
+**Step 5 — Email & SLA verification**
+- [ ] Test Nodemailer with an Ethereal test inbox — assert status-change email sent with correct template/links
+- [ ] Test assignment email to staff and SLA-breach email to HOD
+- [ ] Test SLA cron: seed a ticket aged 49h, run `slaWatcher.job.js` manually, assert `is_escalated = TRUE` + notification row + email
+- [ ] Verify rate-limited user still receives proper error envelope under load
+- [ ] Final full-suite pass: Postman collection green; write known-issues list for the team
 
 ---
 
 ### 5.4. Gourav — Frontend Testing
 
-**Step 3**
-- Profile animation performance (ensure 60fps on low-end Android mobile devices)
-- Test PWA "Add to Home Screen" on both Android (Chrome) and iOS (Safari)
+**Step 1 — First UI pass**
+- [ ] Verify landing page renders on Chrome, Firefox, and Edge (desktop)
+- [ ] Verify login flow for all 3 roles redirects to the correct home route
+- [ ] Verify role guards: student hitting `/admin/dashboard` is redirected (no blank screen)
+- [ ] Check console for React errors/warnings on every route
+
+**Step 3 — Performance & PWA**
+- [ ] Profile landing page animations — must hold 60fps on a low-end Android device (Chrome DevTools performance recording)
+- [ ] Test PWA "Add to Home Screen" on Android Chrome — installs, opens standalone, icon/manifest correct
+- [ ] Test PWA "Add to Home Screen" on iOS Safari — Add to Home Screen works, standalone mode correct
+- [ ] Test offline mode: kill network, app shell loads from service worker, offline banner appears
+- [ ] Submit a real ticket from a smartphone browser end-to-end (acceptance for Step 3)
+
+**Step 4 — Staff & HOD screens**
+- [ ] Verify staff queue status tabs filter correctly and only show own-department tickets
+- [ ] Verify claim → status change → technician note round trip updates the UI without manual refresh
+- [ ] Verify HOD dashboard shows red overdue badges for tickets >48h
+- [ ] Verify CSV download button produces a valid, openable CSV with correct columns
+
+**Step 5 — Error states & notifications**
+- [ ] Trigger 404 (unknown route) and 500 (forced API error) — friendly error pages render with retry
+- [ ] Verify offline banner appears/disappears with connectivity changes
+- [ ] Verify notification bell shows unread count, marks read, and count decrements optimistically
 
 **Mobile Usability Testing**
-- Conduct mobile usability walkthrough with 5 DRIEMS batchmates
-- Record bugs in the issue tracker
+- [ ] Conduct mobile usability walkthrough with 5 DRIEMS batchmates (scripted tasks: report issue, track status)
+- [ ] Record all bugs in the issue tracker with device/OS/screenshots
+- [ ] Regression-verify each fixed bug before sprint close
 
 ---
 
