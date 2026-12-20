@@ -22,6 +22,11 @@ const ticketCodeExists = async (code) => {
   return rows.length > 0;
 };
 
+const countAll = async () => {
+  const { rows } = await query('SELECT COUNT(*)::int AS total FROM tickets');
+  return rows[0].total;
+};
+
 const findById = async (id) => {
   const { rows } = await query(
     `SELECT t.*,
@@ -128,6 +133,7 @@ const listComments = async (ticketId) => {
 module.exports = {
   insert,
   ticketCodeExists,
+  countAll,
   findById,
   listByStudent,
   countByStudent,
