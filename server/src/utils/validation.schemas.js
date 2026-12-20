@@ -33,11 +33,19 @@ const idParamSchema = z.object({
   id: z.coerce.number().int().positive('id must be a positive integer')
 });
 
+// GET /tickets query params (docs/06 §4.2).
+const ticketListQuerySchema = z.object({
+  status: z.enum(['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED', 'REOPENED']).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(10)
+});
+
 module.exports = {
   loginSchema,
   ticketCreateSchema,
   commentSchema,
   reopenSchema,
   statusUpdateSchema,
-  idParamSchema
+  idParamSchema,
+  ticketListQuerySchema
 };

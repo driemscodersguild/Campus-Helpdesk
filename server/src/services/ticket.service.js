@@ -1,5 +1,6 @@
 // Ticket creation: 5/day rate limit → auto-routing → unique code → insert (docs/06 §4.1).
 const ticketRepo = require('../repositories/ticket.repo');
+const userRepo = require('../repositories/user.repo');
 const { routeTicket } = require('./routing.service');
 const { DAILY_TICKET_LIMIT } = require('../config/constants');
 
@@ -63,4 +64,57 @@ async function create(studentId, input) {
   throw err;
 }
 
-module.exports = { create };
+// Own-ticket list with pagination (docs/06 §4.2).
+async function listOwn(studentId, { status, page, limit } = {}) {
+  const offset = (page - 1) * limit;
+  const [rows, total] = await Promise.all([
+    ticketRepo.listByStudent(studentId, { status, limit, offset }),
+    ticketRepo.countByStudent(studentId, status)
+  ]);
+  const tickets = rows.map((t) => ({
+    id: t.id,
+    ticketCode: t.ticket_code,
+    title: t.title,
+    room: t.room,
+    status: t.status,
+    priority: t.priority,
+    isEscalated: t.is_escalated,
+    departmentName: t.department_name,
+    createdAt: t.created_at
+  }));
+  return { tickets, total };
+}
+
+// Detail with access control: owner, same-department staff, or HOD (docs/06 §4.3).
+async function detail(user, id) {
+  const ticket = await ticketRepo.findById(id);
+  if (!ticket) {
+    const err = new Error('Ticket not found');
+    err.status = 404;
+    err.code = 'TICKET_NOT_FOUND';
+    throw err;
+  }
+
+  let allowed = false;
+  if (user.role === 'hod') {
+    allowed = true;
+  } else if (user.role === 'student') {
+    allowed = ticket.student_id === user.id;
+  } else if (user.role === 'staff') {
+    const me = await userRepo.findById(user.id);
+    allowed = !!me && me.department_id === ticket.department_id;
+  }
+
+  if (!allowed) {
+    const err = new Error('You do not have access to this ticket');
+    err.status = 403;
+    err.code = 'TICKET_ACCESS_DENIED';
+    throw err;
+  }
+
+  let comments = await ticketRepo.listComments(id);
+  if (user.role === 'student') comments = comments.filter((c) => !c.is_internal);
+  return { ticket, comments };
+}
+
+module.exports = { create, listOwn, detail };
