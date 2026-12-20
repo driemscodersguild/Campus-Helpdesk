@@ -22,7 +22,7 @@
 ```json
 {
   "email": "aman.student@driems.edu.in",
-  "password": "Password@123"
+  "password": "Driems@2026"
 }
 ```
 
