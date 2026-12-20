@@ -14,4 +14,17 @@ const listActive = async () => {
   return rows;
 };
 
-module.exports = { listActive };
+// Single category + destination department for routing (docs/03 §2.2).
+const findById = async (id) => {
+  const { rows } = await query(
+    `SELECT c.id, c.name, c.department_id, c.default_priority,
+            d.name AS department_name
+       FROM ticket_categories c
+       JOIN departments d ON d.id = c.department_id
+      WHERE c.id = $1`,
+    [id]
+  );
+  return rows[0] || null;
+};
+
+module.exports = { listActive, findById };
