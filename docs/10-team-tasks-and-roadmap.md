@@ -66,25 +66,25 @@ The project delivers through **5 steps**.
 ### 5.1. Ankit — Backend Development
 
 **Step 1 — Project setup, database, auth & roles**
-- [ ] Initialize `server/package.json` with all runtime deps (express, pg, zod, bcrypt, jsonwebtoken, dotenv, helmet, cors, multer, cloudinary, nodemailer, node-cron, uuid) and scripts (`dev` via nodemon, `start`)
-- [ ] Create the docs/12 folder skeleton: `src/config`, `src/routes`, `src/controllers`, `src/services`, `src/repositories`, `src/middlewares`, `src/cron`, `src/utils`
-- [ ] Create `server.js` entry point (HTTP listener + graceful shutdown on `SIGTERM`/`SIGINT`)
-- [ ] Create `src/app.js` (helmet, cors, JSON body parser, `/api` route mounting, centralized error handler)
-- [ ] Create `src/config/db.js` — `pg.Pool` using `DATABASE_URL` from `.env`, SSL enabled, `max: 10`, `connectionTimeoutMillis: 2000`
-- [ ] Verify pool connectivity against Neon with `SELECT 1`
-- [ ] Create `src/config/constants.js` — status enums (`OPEN`, `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`), role names (`student`, `staff`, `hod`), 48h SLA interval
-- [ ] Execute DDL from docs/05: 6 tables (`departments`, `users`, `ticket_categories`, `tickets`, `ticket_comments`, `notifications`) with all foreign keys and cascades
-- [ ] Create the 5 performance indexes from docs/05 (`idx_tickets_student_date`, `idx_tickets_dept_status`, `idx_tickets_sla_breach`, `idx_notifications_user_unread`, `idx_comments_ticket_created`)
-- [ ] Write and run seed script: 5 departments, 15 categories, 3 staff, 1 HOD, demo students (hand output to SK for verification)
-- [ ] Implement `src/utils/token.util.js` — JWT `sign`/`verify` using `JWT_SECRET` and `JWT_EXPIRES_IN`
-- [ ] Implement `src/utils/validation.schemas.js` — Zod schemas for every request body (login, ticket create, comment, reopen, status update, notification read)
-- [ ] Build `src/middlewares/auth.middleware.js` — parse `Authorization: Bearer`, verify JWT, attach `req.user`, 401 on failure
-- [ ] Build `src/middlewares/role.middleware.js` — RBAC guard factory for `student` / `staff` / `hod`
-- [ ] Build `src/middlewares/errorHandler.middleware.js` — standard envelope `{ success: false, error: { code, message, details } }`
-- [ ] Build `POST /api/auth/login` (controller → service → repository, bcrypt compare, JWT issue)
-- [ ] Build `GET /api/auth/me` (returns profile from valid token)
-- [ ] Build `GET /api/categories` metadata endpoint
-- [ ] Deliver test credentials + login smoke results to SK (acceptance: student, staff, HOD all log in)
+- [x] Initialize `server/package.json` with all runtime deps (express, pg, zod, bcrypt, jsonwebtoken, dotenv, helmet, cors, multer, cloudinary, nodemailer, node-cron) and scripts (`dev` via nodemon, `start`)
+- [x] Create the `server/src` folder skeleton: `src/config`, `src/routes`, `src/controllers`, `src/services`, `src/repositories`, `src/middlewares`, `src/cron`, `src/utils`
+- [x] Create `server.js` entry point (HTTP listener + graceful shutdown on `SIGTERM`/`SIGINT`)
+- [x] Create `src/app.js` (helmet, cors, JSON body parser, `/api` route mounting, centralized error handler)
+- [x] Create `src/config/db.js` — `pg.Pool` using `DATABASE_URL` from `.env`, SSL enabled, `max: 10`, `connectionTimeoutMillis: 10000`
+- [x] Verify pool connectivity against Neon with `SELECT 1`
+- [x] Create `src/config/constants.js` — status enums (`OPEN`, `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`), role names (`student`, `staff`, `hod`), 48h SLA interval
+- [x] Execute DDL from docs/05: 6 tables (`departments`, `users`, `ticket_categories`, `tickets`, `ticket_comments`, `notifications`) with all foreign keys and cascades
+- [x] Create the 5 performance indexes from docs/05 (`idx_tickets_student_date`, `idx_tickets_dept_status`, `idx_tickets_sla_breach`, `idx_notifications_user_unread`, `idx_comments_ticket_created`)
+- [x] Write and run seed script: 5 departments, 15 categories, 3 staff, 1 HOD, demo students (verified: 5 depts / 15 categories / 5 users in DB; hand output to SK for verification)
+- [x] Implement `src/utils/token.util.js` — JWT `sign`/`verify` using `JWT_SECRET` and `JWT_EXPIRES_IN`
+- [x] Implement `src/utils/validation.schemas.js` — Zod schemas for every request body (login, ticket create, comment, reopen, status update, notification read)
+- [x] Build `src/middlewares/auth.middleware.js` — parse `Authorization: Bearer`, verify JWT, attach `req.user`, 401 on failure
+- [x] Build `src/middlewares/role.middleware.js` — RBAC guard factory for `student` / `staff` / `hod`
+- [x] Build `src/middlewares/errorHandler.middleware.js` — standard envelope `{ success: false, error: { code, message, details } }`
+- [x] Build `POST /api/auth/login` (controller → service → repository, bcrypt compare, JWT issue)
+- [x] Build `GET /api/auth/me` (returns profile from valid token)
+- [x] Build `GET /api/categories` metadata endpoint
+- [ ] Deliver test credentials (seed password: `Driems@2026`, see docs/05) + login smoke results to SK — smoke verified for all 3 roles (student, staff, HOD); handoff pending (acceptance: student, staff, HOD all log in)
 
 **Step 2 — Ticket backend**
 - [ ] Create `src/repositories/ticket.repo.js` — parameterized SQL for insert/select/update of tickets and comments
