@@ -1,6 +1,7 @@
 // Ticket creation: 5/day rate limit → auto-routing → unique code → insert (docs/06 §4.1).
 const ticketRepo = require('../repositories/ticket.repo');
 const userRepo = require('../repositories/user.repo');
+const notificationRepo = require('../repositories/notification.repo');
 const { routeTicket } = require('./routing.service');
 const { DAILY_TICKET_LIMIT } = require('../config/constants');
 
@@ -52,6 +53,13 @@ async function create(studentId, input) {
         departmentId: routing.departmentId,
         studentId,
         isEscalated: routing.isEscalated
+      });
+      // In-app alert to dept staff + HOD (docs/02 §4, docs/03 LLD pattern).
+      await notificationRepo.insertForDept(routing.departmentId, {
+        ticketId: ticket.id,
+        title: 'New Ticket in Your Department',
+        message: `New ticket ${ticket.ticket_code} "${ticket.title}" routed to ${routing.departmentName}.`,
+        type: 'INFO'
       });
       return { ticket, departmentName: routing.departmentName };
     } catch (err) {
@@ -161,6 +169,17 @@ async function updateStatus(user, id, { status: target, comment }) {
   if (comment) {
     await ticketRepo.insertComment({ ticketId: id, authorId: user.id, comment });
   }
+
+  // Status-change alert to the owning student (docs/06 §5.2; email is Step 5).
+  const actor = me || (await userRepo.findById(user.id));
+  await notificationRepo.insert({
+    userId: ticket.student_id,
+    ticketId: id,
+    title: 'Ticket Status Updated',
+    message: `Your ticket ${ticket.ticket_code} has been marked ${target} by ${actor.full_name}.`,
+    type: 'STATUS_CHANGE'
+  });
+
   return {
     ticketId: updated.id,
     status: updated.status,
@@ -206,6 +225,16 @@ async function reopen(user, id, reason) {
     authorId: user.id,
     comment: `Reopen reason: ${reason}`
   });
+
+  // Alert the assigned technician + HOD (docs/06 §4.5).
+  const student = await userRepo.findById(user.id);
+  await notificationRepo.insertForDept(ticket.department_id, {
+    ticketId: id,
+    title: 'Ticket Reopened',
+    message: `Ticket ${ticket.ticket_code} was reopened by ${student.full_name}.`,
+    type: 'STATUS_CHANGE'
+  });
+
   return { ticketId: updated.id, status: updated.status, reopenCount: updated.reopen_count };
 }
 
