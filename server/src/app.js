@@ -23,6 +23,7 @@ app.use(`${API_PREFIX}/categories`, require('./routes/category.routes'));
 app.use(`${API_PREFIX}/tickets`, require('./routes/ticket.routes'));
 app.use(`${API_PREFIX}/staff/tickets`, require('./routes/staff.routes'));
 app.use(`${API_PREFIX}/notifications`, require('./routes/notification.routes'));
+app.use(`${API_PREFIX}/admin/tickets`, require('./routes/admin.routes'));
 
 // 404 for unknown routes
 app.use((req, res) => {

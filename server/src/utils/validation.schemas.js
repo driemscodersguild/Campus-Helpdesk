@@ -56,6 +56,13 @@ const notificationListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20)
 });
 
+// GET /admin/tickets query params (docs/06 §6.1).
+const adminQuerySchema = z.object({
+  departmentId: z.coerce.number().int().positive().optional(),
+  status: z.enum(['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED', 'REOPENED']).optional(),
+  isOverdue: z.enum(['true', 'false']).optional()
+});
+
 module.exports = {
   loginSchema,
   ticketCreateSchema,
@@ -65,5 +72,6 @@ module.exports = {
   idParamSchema,
   ticketListQuerySchema,
   staffQueueQuerySchema,
-  notificationListQuerySchema
+  notificationListQuerySchema,
+  adminQuerySchema
 };
