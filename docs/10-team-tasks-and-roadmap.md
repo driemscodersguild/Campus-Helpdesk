@@ -101,7 +101,7 @@ The project delivers through **5 steps**.
 - [x] Build `PATCH /api/staff/tickets/:id` — claim (assignee) + status update with technician notes
 - [x] Build `GET /api/admin/tickets` — campus-wide view for HOD dashboard with overdue flag (>48h)
 - [x] Build `GET /api/notifications` and `PATCH /api/notifications/:id/read`
-- [ ] Deliver full ticket-CRUD + routing Postman scenarios to SK (acceptance: created ticket lands in correct dept queue)
+- [x] Deliver full ticket-CRUD + routing Postman scenarios to SK (acceptance: created ticket lands in correct dept queue) — delivered as `tests/postman/SCENARIOS.md` (collection build stays with SK, docs/12 §5.3)
 
 **Step 3 — Photo upload support (backend side)**
 - [x] Create `src/config/cloudinary.js` — upload config from `CLOUDINARY_*` env vars
