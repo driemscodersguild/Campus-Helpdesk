@@ -87,42 +87,42 @@ The project delivers through **5 steps**.
 - [ ] Deliver test credentials (seed password: `Driems@2026`, see docs/05) + login smoke results to SK — smoke verified for all 3 roles (student, staff, HOD); handoff pending (acceptance: student, staff, HOD all log in)
 
 **Step 2 — Ticket backend**
-- [ ] Create `src/repositories/ticket.repo.js` — parameterized SQL for insert/select/update of tickets and comments
-- [ ] Create `src/repositories/department.repo.js`, `user.repo.js`, `category.repo.js`, `notification.repo.js`
-- [ ] Implement `src/services/routing.service.js` — map each of the 15 categories to its department queue
-- [ ] Implement urgent/safety escalation — flagged categories get immediate `CRITICAL` priority + notification row
-- [ ] Build ticket state machine in `src/services/ticket.service.js` — reject illegal transitions (e.g., `CLOSED → IN_PROGRESS`)
-- [ ] Build `POST /api/tickets` — create ticket, auto-route to department, write notification for staff
-- [ ] Build `GET /api/tickets` — paginated list of the student's own tickets only
-- [ ] Build `GET /api/tickets/:id` — detail with comments; 403 if requester is not owner/staff-of-dept/HOD
-- [ ] Build `POST /api/tickets/:id/comments` — append comment + notify the other party
-- [ ] Build `POST /api/tickets/:id/reopen` — only from `RESOLVED`/`CLOSED`, only by the student, with reason
-- [ ] Build `GET /api/staff/queue` — department queue with status filters (`OPEN`, `ASSIGNED`, `IN_PROGRESS`)
-- [ ] Build `PATCH /api/staff/tickets/:id` — claim (assignee) + status update with technician notes
-- [ ] Build `GET /api/admin/tickets` — campus-wide view for HOD dashboard with overdue flag (>48h)
-- [ ] Build `GET /api/notifications` and `PATCH /api/notifications/:id/read`
+- [x] Create `src/repositories/ticket.repo.js` — parameterized SQL for insert/select/update of tickets and comments
+- [x] Create `src/repositories/department.repo.js`, `user.repo.js`, `category.repo.js`, `notification.repo.js`
+- [x] Implement `src/services/routing.service.js` — map each of the 15 categories to its department queue
+- [x] Implement urgent/safety escalation — flagged categories get immediate `CRITICAL` priority + notification row
+- [x] Build ticket state machine in `src/services/ticket.service.js` — reject illegal transitions (e.g., `CLOSED → IN_PROGRESS`)
+- [x] Build `POST /api/tickets` — create ticket, auto-route to department, write notification for staff
+- [x] Build `GET /api/tickets` — paginated list of the student's own tickets only
+- [x] Build `GET /api/tickets/:id` — detail with comments; 403 if requester is not owner/staff-of-dept/HOD
+- [x] Build `POST /api/tickets/:id/comments` — append comment + notify the other party
+- [x] Build `POST /api/tickets/:id/reopen` — only from `RESOLVED`/`CLOSED`, only by the student, with reason
+- [x] Build `GET /api/staff/queue` — department queue with status filters (`OPEN`, `ASSIGNED`, `IN_PROGRESS`)
+- [x] Build `PATCH /api/staff/tickets/:id` — claim (assignee) + status update with technician notes
+- [x] Build `GET /api/admin/tickets` — campus-wide view for HOD dashboard with overdue flag (>48h)
+- [x] Build `GET /api/notifications` and `PATCH /api/notifications/:id/read`
 - [ ] Deliver full ticket-CRUD + routing Postman scenarios to SK (acceptance: created ticket lands in correct dept queue)
 
 **Step 3 — Photo upload support (backend side)**
-- [ ] Create `src/config/cloudinary.js` — upload config from `CLOUDINARY_*` env vars
-- [ ] Build `src/middlewares/upload.middleware.js` — multer memory buffer, 5MB limit, `image/*` only, clear 413/415 errors
-- [ ] Wire photo attachment into `POST /api/tickets` (store secure URL, never raw bytes in DB)
-- [ ] Reject oversized / non-image uploads with the standard error envelope (hand test cases to SK)
+- [x] Create `src/config/cloudinary.js` — upload config from `CLOUDINARY_*` env vars
+- [x] Build `src/middlewares/upload.middleware.js` — multer memory buffer, 5MB limit, `image/*` only, clear 413/415 errors
+- [x] Wire photo attachment into `POST /api/tickets` (store secure URL, never raw bytes in DB)
+- [x] Reject oversized / non-image uploads with the standard error envelope (hand test cases to SK)
 
 **Step 4 — HOD reporting & CSV export**
-- [ ] Build `GET /api/admin/reports/monthly` aggregation — average resolution time, counts by status, SLA breach %, per-department breakdown
-- [ ] Implement `src/utils/csvExporter.util.js` — streaming CSV generation (no full string in memory)
-- [ ] Build `GET /api/admin/reports/monthly/csv` — `text/csv` download, HOD-only guard
-- [ ] Verify all admin routes reject `staff` and `student` tokens (403)
+- [x] Build `GET /api/admin/reports/monthly` aggregation — average resolution time, counts by status, SLA breach %, per-department breakdown
+- [x] Implement `src/utils/csvExporter.util.js` — streaming CSV generation (no full string in memory)
+- [x] Build `GET /api/admin/reports/monthly/csv` — `text/csv` download, HOD-only guard
+- [x] Verify all admin routes reject `staff` and `student` tokens (403)
 
 **Step 5 — Email, SLA cron, rate limiting, hardening**
-- [ ] Create `src/config/mailer.js` — Nodemailer transporter (Gmail SMTP, connection pooling enabled)
-- [ ] Build `src/services/email.service.js` — templates: status change → student, assignment → staff, SLA breach → HOD
-- [ ] Trigger email on every status change (fire-and-forget with logged failures, never block the response)
-- [ ] Build `src/cron/slaWatcher.job.js` — node-cron every 30 min, `SELECT ... FOR UPDATE SKIP LOCKED`, escalate tickets older than 48h, write notification + email to HOD
-- [ ] Build `src/middlewares/rateLimiter.middleware.js` — max 5 tickets per student per calendar day
-- [ ] Final validation pass — every endpoint has a Zod schema; every error returns the standard envelope
-- [ ] Add 404 handler for unknown API routes + confirm graceful shutdown closes pool and cron cleanly
+- [x] Create `src/config/mailer.js` — Nodemailer transporter (Gmail SMTP, connection pooling enabled)
+- [x] Build `src/services/email.service.js` — templates: status change → student, assignment → staff, SLA breach → HOD
+- [x] Trigger email on every status change (fire-and-forget with logged failures, never block the response)
+- [x] Build `src/cron/slaWatcher.job.js` — node-cron every 30 min, `SELECT ... FOR UPDATE SKIP LOCKED`, escalate tickets older than 48h, write notification + email to HOD
+- [x] Build `src/middlewares/rateLimiter.middleware.js` — max 5 tickets per student per calendar day *(implemented as the quota check inside `ticket.service.create` instead of a route middleware — rejected multer/schema requests never consume the 5/day quota; same behavior, PR #13)*
+- [x] Final validation pass — every endpoint has a Zod schema; every error returns the standard envelope
+- [x] Add 404 handler for unknown API routes + confirm graceful shutdown closes pool and cron cleanly
 - [ ] Full regression run with SK against the Postman collection (acceptance: status-change emails arrive, >48h tickets turn red in dashboard)
 
 ---

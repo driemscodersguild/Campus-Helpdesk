@@ -55,19 +55,24 @@ server/
 The state machine ensures only authorized actors can perform valid transitions:
 
 ```javascript
-// State transition lookup table
+// State transition lookup table (mirrors server/src/services/ticket.service.js)
+// Notes:
+//  - ESCALATED is not a status: escalation is the `is_escalated` boolean +
+//    `escalated_at` column (docs/05) set by the 48h SLA cron, so no status
+//    transitions were needed for it.
+//  - CLOSED is reopenable by student/HOD per docs/06 §4.5 (not terminal).
 const ALLOWED_TRANSITIONS = {
   OPEN: {
     allowedRoles: ['staff', 'hod'],
-    nextStates: ['ASSIGNED', 'IN_PROGRESS', 'ESCALATED']
+    nextStates: ['ASSIGNED', 'IN_PROGRESS']
   },
   ASSIGNED: {
     allowedRoles: ['staff', 'hod'],
-    nextStates: ['IN_PROGRESS', 'OPEN', 'ESCALATED']
+    nextStates: ['IN_PROGRESS', 'OPEN']
   },
   IN_PROGRESS: {
     allowedRoles: ['staff', 'hod'],
-    nextStates: ['RESOLVED', 'ASSIGNED', 'ESCALATED']
+    nextStates: ['RESOLVED', 'ASSIGNED']
   },
   RESOLVED: {
     allowedRoles: ['student', 'hod'],
@@ -78,12 +83,8 @@ const ALLOWED_TRANSITIONS = {
     nextStates: ['IN_PROGRESS', 'ASSIGNED']
   },
   CLOSED: {
-    allowedRoles: [], // Terminal state
-    nextStates: []
-  },
-  ESCALATED: {
-    allowedRoles: ['hod', 'staff'],
-    nextStates: ['IN_PROGRESS', 'ASSIGNED', 'RESOLVED']
+    allowedRoles: ['student', 'hod'], // reopenable, docs/06 §4.5
+    nextStates: ['REOPENED']
   }
 };
 ```
