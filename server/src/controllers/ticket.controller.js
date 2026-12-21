@@ -1,4 +1,4 @@
-// POST /tickets (docs/06 §4.1), GET list/detail (docs/06 §4.2/§4.3).
+// Ticket handlers — docs/06 §4 (create/list/detail/comments/reopen) + §5.2 (status).
 const { success } = require('../utils/response.util');
 const ticketService = require('../services/ticket.service');
 
@@ -69,6 +69,33 @@ exports.detail = async (req, res, next) => {
         createdAt: c.created_at
       }))
     }, 'Ticket detail fetched');
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.updateStatus = async (req, res, next) => {
+  try {
+    const data = await ticketService.updateStatus(req.user, Number(req.params.id), req.body);
+    return success(res, data, `Status updated to ${data.status}`);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.addComment = async (req, res, next) => {
+  try {
+    const data = await ticketService.addComment(req.user, Number(req.params.id), req.body.comment);
+    return success(res, data, 'Comment added', 201);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.reopen = async (req, res, next) => {
+  try {
+    const data = await ticketService.reopen(req.user, Number(req.params.id), req.body.reason);
+    return success(res, data, 'Ticket reopened. Assigned technician and HOD have been alerted.');
   } catch (err) {
     return next(err);
   }
