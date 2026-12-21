@@ -40,6 +40,15 @@ const ticketListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(10)
 });
 
+// GET /staff/tickets query params (docs/06 §5.1). assignedToMe stays a string
+// ('true'/'false') because z.coerce.boolean('false') === true.
+const staffQueueQuerySchema = z.object({
+  status: z.enum(['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED', 'REOPENED']).optional(),
+  priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional(),
+  assignedToMe: z.enum(['true', 'false']).optional(),
+  departmentId: z.coerce.number().int().positive().optional()
+});
+
 module.exports = {
   loginSchema,
   ticketCreateSchema,
@@ -47,5 +56,6 @@ module.exports = {
   reopenSchema,
   statusUpdateSchema,
   idParamSchema,
-  ticketListQuerySchema
+  ticketListQuerySchema,
+  staffQueueQuerySchema
 };

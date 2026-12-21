@@ -21,6 +21,7 @@ app.get('/health', (req, res) =>
 app.use(`${API_PREFIX}/auth`, require('./routes/auth.routes'));
 app.use(`${API_PREFIX}/categories`, require('./routes/category.routes'));
 app.use(`${API_PREFIX}/tickets`, require('./routes/ticket.routes'));
+app.use(`${API_PREFIX}/staff/tickets`, require('./routes/staff.routes'));
 
 // 404 for unknown routes
 app.use((req, res) => {
