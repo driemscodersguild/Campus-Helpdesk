@@ -2,6 +2,7 @@
 const ticketRepo = require('../repositories/ticket.repo');
 const userRepo = require('../repositories/user.repo');
 const notificationRepo = require('../repositories/notification.repo');
+const { uploadImage } = require('../config/cloudinary');
 const { routeTicket } = require('./routing.service');
 const { DAILY_TICKET_LIMIT } = require('../config/constants');
 
@@ -27,7 +28,7 @@ const generateCode = async () => {
   throw err;
 };
 
-async function create(studentId, input) {
+async function create(studentId, input, file) {
   const usedToday = await ticketRepo.countCreatedAfter(studentId, startOfToday());
   if (usedToday >= DAILY_TICKET_LIMIT) {
     const err = new Error(`Daily ticket limit reached (${DAILY_TICKET_LIMIT} tickets/day)`);
@@ -37,6 +38,24 @@ async function create(studentId, input) {
   }
 
   const routing = await routeTicket(input.categoryId);
+
+  // Photo first: a failed upload aborts before any DB row exists (no orphan
+  // ticket). A failed ticket insert can leave an unused Cloudinary asset —
+  // harmless and rare (unique-code retry path).
+  let photoUrl = null;
+  if (file) {
+    try {
+      const uploaded = await uploadImage(file.buffer);
+      photoUrl = uploaded.secure_url;
+    } catch (uploadErr) {
+      console.error('[photo] cloudinary upload failed:', uploadErr);
+      const err = new Error('Photo upload failed — please try again');
+      err.status = 502;
+      err.code = 'PHOTO_UPLOAD_FAILED';
+      err.expose = true;
+      throw err;
+    }
+  }
 
   // Retry covers the rare race where two creates pick the same code.
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -48,6 +67,7 @@ async function create(studentId, input) {
         title: input.title,
         description: input.description,
         room: input.room,
+        photoUrl,
         priority: routing.priority,
         categoryId: input.categoryId,
         departmentId: routing.departmentId,
