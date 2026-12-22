@@ -20,6 +20,7 @@ async function routeTicket(categoryId) {
   return {
     departmentId: category.department_id,
     departmentName: category.department_name,
+    departmentEmail: category.department_email,
     priority: isSafety ? 'CRITICAL' : category.default_priority || 'MEDIUM',
     isEscalated: isSafety // instantly flag for HOD intervention
   };

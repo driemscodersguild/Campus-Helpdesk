@@ -4,7 +4,7 @@ const ticketService = require('../services/ticket.service');
 
 exports.create = async (req, res, next) => {
   try {
-    const { ticket, departmentName } = await ticketService.create(req.user.id, req.body);
+    const { ticket, departmentName } = await ticketService.create(req.user.id, req.body, req.file);
     return success(
       res,
       {

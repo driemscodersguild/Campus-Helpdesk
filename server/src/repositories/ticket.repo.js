@@ -107,6 +107,113 @@ const updateStatus = async (id, status, patch = {}) => {
   return rows[0] || null;
 };
 
+// Department queue for staff/HOD with filters (docs/06 §5.1).
+// departmentId null (HOD, no filter) → campus-wide. hoursOpen = age until resolved (or now).
+const listByDepartment = async (departmentId, { status, priority, assignedToMe, userId } = {}) => {
+  const where = [];
+  const params = [];
+  if (departmentId) {
+    params.push(departmentId);
+    where.push(`t.department_id = $${params.length}`);
+  }
+  if (status) {
+    params.push(status);
+    where.push(`t.status = $${params.length}`);
+  }
+  if (priority) {
+    params.push(priority);
+    where.push(`t.priority = $${params.length}`);
+  }
+  if (assignedToMe === 'true') {
+    params.push(userId);
+    where.push(`t.assigned_staff_id = $${params.length}`);
+  } else if (assignedToMe === 'false') {
+    params.push(userId);
+    where.push(`(t.assigned_staff_id IS NULL OR t.assigned_staff_id <> $${params.length})`);
+  }
+  const { rows } = await query(
+    `SELECT t.id, t.ticket_code, t.title, t.room, t.status, t.priority,
+            t.is_escalated, t.assigned_staff_id,
+            ROUND(EXTRACT(EPOCH FROM (COALESCE(t.resolved_at, NOW()) - t.created_at)) / 3600, 1) AS hours_open,
+            u.full_name AS student_name,
+            t.created_at
+       FROM tickets t
+       JOIN users u ON u.id = t.student_id
+      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY t.created_at ASC`,
+    params
+  );
+  return rows;
+};
+
+// Admin dashboard aggregates (docs/06 §6.1). departmentId null = campus-wide.
+// Summary is scoped by department only (KPI row ignores list filters).
+const adminSummary = async (departmentId) => {
+  const { rows } = await query(
+    `SELECT COUNT(*) FILTER (WHERE status = 'OPEN')::int AS total_open,
+            COUNT(*) FILTER (WHERE status = 'ASSIGNED')::int AS total_assigned,
+            COUNT(*) FILTER (WHERE status = 'IN_PROGRESS')::int AS total_in_progress,
+            COUNT(*) FILTER (WHERE status = 'RESOLVED')::int AS total_resolved,
+            COUNT(*) FILTER (
+              WHERE status IN ('OPEN', 'ASSIGNED')
+                AND created_at <= NOW() - INTERVAL '48 hours'
+            )::int AS total_overdue
+       FROM tickets
+      ${departmentId ? 'WHERE department_id = $1' : ''}`,
+    departmentId ? [departmentId] : []
+  );
+  return rows[0];
+};
+
+// Overdue = >48h still OPEN/ASSIGNED (docs/06 §6.1, docs/03 LLD cron window).
+const listOverdue = async (departmentId) => {
+  const { rows } = await query(
+    `SELECT t.id, t.ticket_code, t.title, t.room, t.status, t.is_escalated,
+            d.name AS department_name,
+            ROUND(EXTRACT(EPOCH FROM (NOW() - t.created_at)) / 3600, 1) AS hours_pending
+       FROM tickets t
+       JOIN departments d ON d.id = t.department_id
+      WHERE t.status IN ('OPEN', 'ASSIGNED')
+        AND t.created_at <= NOW() - INTERVAL '48 hours'
+        ${departmentId ? 'AND t.department_id = $1' : ''}
+      ORDER BY t.created_at ASC`,
+    departmentId ? [departmentId] : []
+  );
+  return rows;
+};
+
+// Full ticket list with filters (departmentId, status, isOverdue) (docs/06 §6.1).
+const listCampusWide = async (departmentId, { status, isOverdue } = {}) => {
+  const where = [];
+  const params = [];
+  if (departmentId) {
+    params.push(departmentId);
+    where.push(`t.department_id = $${params.length}`);
+  }
+  if (status) {
+    params.push(status);
+    where.push(`t.status = $${params.length}`);
+  }
+  if (isOverdue === 'true') {
+    where.push(`t.status IN ('OPEN', 'ASSIGNED') AND t.created_at <= NOW() - INTERVAL '48 hours'`);
+  } else if (isOverdue === 'false') {
+    where.push(`NOT (t.status IN ('OPEN', 'ASSIGNED') AND t.created_at <= NOW() - INTERVAL '48 hours')`);
+  }
+  const { rows } = await query(
+    `SELECT t.id, t.ticket_code, t.title, t.room, t.status, t.priority,
+            t.is_escalated, d.name AS department_name, u.full_name AS student_name,
+            ROUND(EXTRACT(EPOCH FROM (COALESCE(t.resolved_at, NOW()) - t.created_at)) / 3600, 1) AS hours_open,
+            t.created_at
+       FROM tickets t
+       JOIN departments d ON d.id = t.department_id
+       JOIN users u ON u.id = t.student_id
+      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY t.created_at DESC`,
+    params
+  );
+  return rows;
+};
+
 // Reopen: bump reopen_count + move to REOPENED (docs/06 §4.5).
 const reopen = async (id) => {
   const { rows } = await query(
@@ -152,6 +259,10 @@ module.exports = {
   listByStudent,
   countByStudent,
   countCreatedAfter,
+  listByDepartment,
+  adminSummary,
+  listOverdue,
+  listCampusWide,
   updateStatus,
   reopen,
   insertComment,
