@@ -94,15 +94,29 @@ const countCreatedAfter = async (studentId, since) => {
 const updateStatus = async (id, status, patch = {}) => {
   const { rows } = await query(
     `UPDATE tickets
-        SET status = $2,
+        SET status = $2::ticket_status,
             priority = COALESCE($3, priority),
             assigned_staff_id = COALESCE($4, assigned_staff_id),
             is_escalated = COALESCE($5, is_escalated),
-            resolved_at = CASE WHEN $2 = 'RESOLVED' THEN NOW() ELSE resolved_at END,
+            resolved_at = CASE WHEN $2::text = 'RESOLVED' THEN NOW() ELSE resolved_at END,
             updated_at = NOW()
       WHERE id = $1
       RETURNING *`,
     [id, status, patch.priority || null, patch.assignedStaffId || null, patch.isEscalated ?? null]
+  );
+  return rows[0] || null;
+};
+
+// Reopen: bump reopen_count + move to REOPENED (docs/06 §4.5).
+const reopen = async (id) => {
+  const { rows } = await query(
+    `UPDATE tickets
+        SET status = 'REOPENED',
+            reopen_count = reopen_count + 1,
+            updated_at = NOW()
+      WHERE id = $1
+      RETURNING *`,
+    [id]
   );
   return rows[0] || null;
 };
@@ -139,6 +153,7 @@ module.exports = {
   countByStudent,
   countCreatedAfter,
   updateStatus,
+  reopen,
   insertComment,
   listComments
 };
