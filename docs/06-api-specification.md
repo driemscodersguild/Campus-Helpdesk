@@ -9,6 +9,13 @@
   - Success: `{ "success": true, "data": { ... }, "message": "Optional message" }`
   - Error: `{ "success": false, "error": { "code": "ERROR_CODE", "message": "Human readable message", "details": [] } }`
 
+### 1.1. Liveness Probe
+- **Method / Route:** `GET /health` (outside the `/api/v1` prefix)
+- **Access:** Public
+- **Response (200 OK):** `{ "success": true, "data": { "status": "UP" }, "message": "Campus Helpdesk API is healthy" }`
+
+Error codes are catalogued in **§8**.
+
 ---
 
 ## 2. Authentication Endpoints
@@ -47,6 +54,7 @@
 #### Error Responses:
 - `400 Bad Request`: Validation failure (missing email/password).
 - `401 Unauthorized`: Invalid credentials.
+- `429 Too Many Requests`: `RATE_LIMITED` — brute-force guard: max **10 attempts per IP per 15 minutes** (`express-rate-limit`, docs/08 §3.2).
 
 ---
 
@@ -96,7 +104,7 @@
 - **Method / Route:** `POST /tickets`
 - **Access:** Protected (`student` only)
 - **Rate Limit:** **Max 5 tickets per student per calendar day**
-- **Content-Type:** `multipart/form-data`
+- **Content-Type:** `multipart/form-data` **or** `application/json` (the photo field is optional; JSON bodies pass through the upload middleware untouched)
 
 #### Request Payload:
 | Field | Type | Required | Description |
@@ -127,8 +135,11 @@
 ```
 
 #### Error Responses:
-- `400 Bad Request`: Input validation failed.
-- `429 Too Many Requests`: `Daily ticket limit reached (5 tickets/day)`.
+- `400 Bad Request`: Input validation failed (`VALIDATION_ERROR` with `details[]`), bad category (`INVALID_CATEGORY`), or malformed upload (`UPLOAD_ERROR`).
+- `413 Payload Too Large`: `PHOTO_TOO_LARGE` — photo exceeds 5MB.
+- `415 Unsupported Media Type`: `INVALID_FILE_TYPE` — non-image MIME **or** magic-byte sniff failure.
+- `429 Too Many Requests`: `DAILY_LIMIT_REACHED` — `Daily ticket limit reached (5 tickets/day)`.
+- `502 Bad Gateway`: `PHOTO_UPLOAD_FAILED` — Cloudinary upload failed (ticket not created).
 
 ---
 
@@ -136,9 +147,9 @@
 - **Method / Route:** `GET /tickets`
 - **Access:** Protected (`student` only)
 - **Query Parameters:**
-  - `status`: Filter by status (`OPEN`, `IN_PROGRESS`, etc.)
+  - `status`: Filter by status (`OPEN`, `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`, `REOPENED`)
   - `page`: Page number (default: 1)
-  - `limit`: Items per page (default: 10)
+  - `limit`: Items per page (default: 10, **max 50**)
 
 #### Response (200 OK):
 ```json
@@ -153,6 +164,7 @@
         "room": "Lab 302, CS Block",
         "status": "OPEN",
         "priority": "HIGH",
+        "isEscalated": false,
         "departmentName": "IT Department",
         "createdAt": "2026-11-28T10:30:00.000Z"
       }
@@ -167,7 +179,7 @@
 ### 4.3. Get Ticket Details by ID
 - **Method / Route:** `GET /tickets/:id`
 - **Access:** Protected (Student owner, Department Staff, or HOD)
-- **Description:** Fetches full ticket timeline, status history, assigned technician, and comments.
+- **Description:** Fetches full ticket details, assigned technician, and the comment thread. Access is enforced by the service-level `getAccessibleTicket()` check (docs/08 §2.2) — a stranger receives `403`. *Note: there is no status-history table; the timeline is derived from `status`, timestamps, and comments.*
 
 #### Response (200 OK):
 ```json
@@ -195,6 +207,7 @@
         "authorName": "Ramesh Kumar (Tech)",
         "authorRole": "staff",
         "comment": "Replacement lamp fetched from IT store. Visiting Lab 302 at 2:00 PM.",
+        "isInternal": false,
         "createdAt": "2026-11-28T11:15:00.000Z"
       }
     ]
@@ -213,14 +226,18 @@
   "comment": "Technician has arrived and is replacing the bulb now."
 }
 ```
-- **Response (201 Created):** Returns created comment object.
+- **Response (201 Created):** Returns created comment object (includes `isInternal`; internal staff notes are hidden from students).
+
+> Comments are optional on status updates: the `comment` field on `PATCH /tickets/:id/status` is 3–1000 chars and only written when provided.
 
 ---
 
 ### 4.5. Reopen a Resolved Ticket
 - **Method / Route:** `POST /tickets/:id/reopen`
-- **Access:** Protected (`student` owner only)
-- **Description:** Allows student to reopen a ticket if the issue persists after being marked `RESOLVED`. Increments `reopen_count` and triggers alerts.
+- **Access:** Protected (`student` owner only — staff/HOD receive `403`)
+- **Description:** Allows student to reopen a ticket if the issue persists after being marked `RESOLVED` **or `CLOSED`**. Increments `reopen_count`, sets status to `REOPENED`, and triggers alerts.
+- **Validation:** `reason` is required, **10–500 chars**.
+- **Errors:** `403` (not owner), `409` (`ILLEGAL_TRANSITION` if the ticket is not `RESOLVED`/`CLOSED`), `400` (reason too short/long).
 
 #### Request Body:
 ```json
@@ -249,8 +266,8 @@
 ### 5.1. Get Department Ticket Queue
 - **Method / Route:** `GET /staff/tickets`
 - **Access:** Protected (`staff`, `hod`)
-- **Description:** Returns all tickets belonging to the staff member's department.
-- **Query Parameters:** `status` (e.g., `OPEN`, `ASSIGNED`, `IN_PROGRESS`), `assignedToMe=true|false`, `priority`
+- **Description:** Returns all tickets belonging to the staff member's department. Staff are locked to their own department; **HOD sees campus-wide results** unless a `departmentId` filter is supplied.
+- **Query Parameters:** `status` (e.g., `OPEN`, `ASSIGNED`, `IN_PROGRESS`), `assignedToMe=true|false`, `priority`, `departmentId` (HOD scoping)
 
 #### Response (200 OK):
 ```json
@@ -303,6 +320,11 @@
   "message": "Status updated to RESOLVED and student notified via email."
 }
 ```
+
+#### Error Responses:
+- `400 Bad Request`: `VALIDATION_ERROR` — status not in `ASSIGNED`/`IN_PROGRESS`/`RESOLVED`, or `comment` shorter than 3 chars.
+- `403 Forbidden`: `TRANSITION_FORBIDDEN` — role not allowed to move out of the current state (e.g., staff trying to leave `RESOLVED`).
+- `409 Conflict`: `ILLEGAL_TRANSITION` — target not in the allowed next states (e.g., `OPEN → RESOLVED`).
 
 ---
 
@@ -359,7 +381,7 @@ Two routes (JSON for dashboards, CSV for download):
 - **Access:** Protected (`hod` only)
 - **Query Parameters:** `year=2026`, `month=11`
 - **Response Headers:**
-  - `Content-Type: text/csv`
+  - `Content-Type: text/csv; charset=utf-8`
   - `Content-Disposition: attachment; filename="DRIEMS_Helpdesk_Report_2026_11.csv"`
 - **Response Body:** Formatted CSV payload containing ticket codes, creation dates, departments, resolution durations, and SLA breach markers.
 
@@ -396,4 +418,32 @@ Two routes (JSON for dashboards, CSV for download):
 ### 7.2. Mark Notification as Read
 - **Method / Route:** `PATCH /notifications/:id/read`
 - **Access:** Protected
-- **Response (200 OK):** `{ "success": true, "message": "Notification marked as read" }`
+- **Response (200 OK):** `{ "success": true, "data": null, "message": "Notification marked as read" }`
+
+---
+
+## 8. Error Codes Reference
+
+All errors use the standard envelope: `{ "success": false, "error": { "code", "message", "details" } }`. Validation failures populate `details[]` with per-field issues.
+
+| HTTP | `error.code` | Raised by |
+| :--- | :--- | :--- |
+| 400 | `VALIDATION_ERROR` | Zod rejection (body/query/params) — `validate.middleware.js` |
+| 400 | `INVALID_CATEGORY` | `routeTicket()` — category ID not found |
+| 400 | `UPLOAD_ERROR` | Malformed multipart request |
+| 401 | `UNAUTHORIZED` | `auth.middleware.js` — missing/malformed/expired/invalid JWT |
+| 401 | `INVALID_CREDENTIALS` | `auth.service.js` — wrong password or unknown email |
+| 403 | `FORBIDDEN` | `role.middleware.js` — wrong role for the route |
+| 403 | `TICKET_ACCESS_DENIED` | `getAccessibleTicket()` — stranger accessing a ticket |
+| 403 | `TRANSITION_FORBIDDEN` | State machine — role cannot perform the transition |
+| 404 | `ROUTE_NOT_FOUND` | Unknown API route (app.js 404 handler) |
+| 404 | `TICKET_NOT_FOUND` / `NOTIFICATION_NOT_FOUND` / `DEPARTMENT_NOT_FOUND` | Missing resource |
+| 409 | `INVALID_STATUS` | Ticket's *current* status missing from the transition table |
+| 409 | `ILLEGAL_TRANSITION` | State machine — target not in `nextStates` |
+| 413 | `PHOTO_TOO_LARGE` | Photo > 5MB |
+| 415 | `INVALID_FILE_TYPE` | Non-image MIME or magic-byte sniff failure |
+| 429 | `DAILY_LIMIT_REACHED` | 5-tickets/student/day quota (`ticket.service.js`) |
+| 429 | `RATE_LIMITED` | Login brute-force limiter (10/15min/IP) |
+| 502 | `PHOTO_UPLOAD_FAILED` | Cloudinary upload failure |
+| 503 | `TICKET_CODE_UNAVAILABLE` | Could not allocate a unique `TKT-YYYY-NNNN` code |
+| 500 | `INTERNAL_SERVER_ERROR` | Unhandled exception (stack shown only in dev) |

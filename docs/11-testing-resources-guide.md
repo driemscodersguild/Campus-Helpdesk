@@ -10,7 +10,8 @@ This guide is curated for **SK (Backend Testing)** and **Gourav (Frontend Testin
 
 - Verifying all Express REST API endpoints (`/auth`, `/tickets`, `/staff`, `/admin`, `/notifications`).
 - Creating and maintaining the official **Postman Test Collection**.
-- Validating NeoDB PostgreSQL database constraints, seed data, and daily rate limits (5 tickets/student/day).
+  - **Start here:** the scenario handoff from Ankit already exists at **`tests/postman/SCENARIOS.md`** — it defines requests A1–H3 (auth smoke, routing, ownership, state machine, uploads, SLA/email) with expected status codes. Encode it into the collection rather than starting from scratch (docs/10 §5.3).
+- Validating PostgreSQL database constraints, seed data, and daily rate limits (5 tickets/student/day).
 - Testing email alerts (Nodemailer) and 48-hour SLA cron escalation triggers.
 
 ---
@@ -71,6 +72,8 @@ pm.test("Response contains valid ticketId and status OPEN", function () {
 ### 1.3. Tool 2: Supertest & Jest (Automated API Integration Tests)
 
 Supertest allows you to test Express endpoints programmatically without opening Postman.
+
+> **Infra status:** `server/tests/`, jest, supertest, and an `npm test` script **do not exist yet** — installing them (and adding `npm test` to `.github/workflows/ci.yml`, docs/09 §4) is a pending Step 5 task. Until then, use the Postman collection (`tests/postman/SCENARIOS.md`) as the executable spec.
 
 #### Installation
 
@@ -150,7 +153,7 @@ Instead of sending emails to real Gmail inboxes and risking Gmail account blocks
 - [ ] Test submitting a ticket with an empty title or invalid category ID (`400 Bad Request`).
 - [ ] Test accessing `GET /admin/tickets` with a student JWT (`403 Forbidden`).
 - [ ] Test modifying a ticket status from a staff member belonging to a different department (`403 Forbidden`).
-- [ ] Test reopening a ticket that is still in `OPEN` status (should reject; only `RESOLVED` tickets can be reopened).
+- [ ] Test reopening a ticket that is still in `OPEN` status (should reject with **409 `ILLEGAL_TRANSITION`**; only `RESOLVED` **or `CLOSED`** tickets can be reopened, docs/06 §4.5).
 
 ---
 
@@ -245,7 +248,7 @@ Gourav is responsible for handing the app to **5 real DRIEMS students** and obse
 ```markdown
 ### Bug Title: [Brief 1-line description]
 - **Device & Browser:** e.g., Redmi Note 11, Chrome v120 (Android 13)
-- **Screen / URL:** e.g., `/tickets/new`
+- **Screen / URL:** e.g., `/report`
 - **Steps to Reproduce:**
   1. Click 'Report a Problem'
   2. Select 'Classroom Equipment'

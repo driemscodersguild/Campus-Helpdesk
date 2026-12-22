@@ -235,20 +235,20 @@ FRONTEND_URL=http://localhost:5173
 ## 7. How to Start
 
 ```bash
-# Root
-cd campus-helpdesk
-
 # Backend
 cd server
-cp .env.example .env
+cp .env.example .env     # fill DATABASE_URL, JWT_SECRET (+ optional CLOUDINARY_*, SMTP_*)
 npm install
-npm run dev        # or node server.js
+npm run migrate          # idempotent: applies schema.sql + seed.sql (docs/05)
+npm run dev              # nodemon server.js on :5000 (npm start for plain node)
+npm run lint             # CI gate — must pass before opening a PR (docs/09 §4)
 
 # Frontend (new terminal)
 cd ../client
-cp .env.example .env
+cp .env.example .env     # VITE_API_URL=http://localhost:5000/api/v1
 npm install
-npm run dev        # Vite dev server on :5173, proxies /api to :5000
+npm run dev              # Vite dev server on :5173, proxies /api to :5000
+# NOTE: npm run build currently fails until App.jsx + PWA icons land (docs/10 §5.2)
 ```
 
 ---
