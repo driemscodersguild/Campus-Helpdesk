@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Bell,
   LayoutDashboard,
   Ticket,
   PlusCircle,
@@ -12,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuthStore } from '../../state/authStore';
+import NotificationBell from './NotificationBell';
 
 export default function AppShell({ children, searchQuery, onSearchChange }) {
   const { user, logout } = useAuthStore();
@@ -133,10 +133,7 @@ export default function AppShell({ children, searchQuery, onSearchChange }) {
               <ShieldAlert className="w-3.5 h-3.5" />
               48h SLA Active
             </span>
-            <button className="relative p-2 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Notifications">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500" />
-            </button>
+            <NotificationBell />
           </div>
         </header>
 
