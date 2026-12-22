@@ -4,6 +4,8 @@
 
 The platform provides a modern public landing page (`/`) with smooth animations for general campus visitors and students, alongside dedicated authenticated portals for Students, Staff, and HODs.
 
+> **Status:** these wireframes are the **target design** — no pages/components exist in `client/` yet (Step 1 scaffold only, docs/10 §5.2). Route names below follow the canonical map in docs/12 §3.
+
 ```mermaid
 flowchart TD
     Start([User visits Campus Helpdesk]) --> LandingPage["Animated Landing Page (/)\n- Hero & Live Campus Stats\n- About DRIEMS Helpdesk & 3-Step Lifecycle\n- Interactive Category Showcase\n- Contact & Emergency Hotline"]
@@ -226,7 +228,7 @@ The public-facing landing page uses **Framer Motion** and **Tailwind CSS** to de
 
 ---
 
-### 3.3. "Report a Problem" Screen (`/tickets/new`)
+### 3.3. "Report a Problem" Screen (`/report`)
 ```
 +------------------------------------------+
 | <- Back to Tickets                       |
@@ -364,3 +366,17 @@ The public-facing landing page uses **Framer Motion** and **Tailwind CSS** to de
 2. **Offline Detection:**
    - When offline, a persistent warning strip appears at the top: `⚠️ You are offline. Showing cached tickets.`
    - Form submission automatically pauses with a clear toast: `Network unavailable. Ticket will be submitted as soon as your device reconnects.`
+
+---
+
+## 7. Wireframe Elements Awaiting Backend Support (Known Gaps)
+
+These UI elements are designed above but have **no backing API today** — implement the endpoint (or drop the element) before building them:
+
+| Wireframe element | Gap | Notes |
+| :--- | :--- | :--- |
+| `Today's Ticket Quota: [ 1 / 5 Used ]` (§3.2) | No endpoint returns daily quota usage — `GET /tickets` returns only `{tickets, pagination}` | Needs a `quota` field or a `/tickets/quota` endpoint |
+| `[ Confirmed Fixed ]` / `CONFIRM RESOLUTION` (§3.2, §3.4) | `PATCH /tickets/:id/status` is `staff`/`hod`-only and its enum excludes `CLOSED` — students cannot close tickets | Needs a student close endpoint (docs/02 §3 known gap); until then only `[ Reopen Ticket ]` works |
+| `[ ESCALATE TO DIRECTOR ]`, `[ REASSIGN TECHNICIAN ]`, `[ FORCE ASSIGN ]` (§5) | No escalation or assignee-reassignment endpoints (first-touch auto-claim only) | Only status transitions exist via `PATCH /tickets/:id/status` |
+| `Search tickets by room, title, or code...` (§4) | `GET /staff/tickets` accepts only `status`, `priority`, `assignedToMe`, `departmentId` | Needs a `q`/search query param |
+| `Phone: 9876543214` in staff drawer (§4) | `GET /tickets/:id` detail response has no phone field (column exists in `users.phone_number`) | Add `student.phone` to the detail payload |

@@ -59,7 +59,7 @@ flowchart TD
 
 ### 4.2. Department Staff / Technician
 - **Role:** Problem Resolver / Queue Worker
-- **Departments:** Maintenance, IT Department, Administrative Office.
+- **Departments (seeded):** Maintenance, IT Department, Admin Office, Electrical Maintenance, Safety & Campus Security.
 - **Goals:** View department-specific incoming queues, claim tickets, transition status (`IN_PROGRESS`, `RESOLVED`), and attach internal or public notes.
 
 ### 4.3. Head of Department (HOD) / Campus Administrator
@@ -72,13 +72,13 @@ flowchart TD
 
 | Layer | Selected Technology | Rationale |
 | :--- | :--- | :--- |
-| **Frontend** | React (v18+) + Vite (PWA) | Ultra-fast build times, mobile-first responsive design, offline-capable service workers, "Add to Home Screen" capability on Android/iOS. |
-| **Backend** | Node.js + Express | Highly popular, lightweight non-blocking I/O, rapid API development, strong ecosystem for JSON and REST APIs. |
+| **Frontend** | React (v18+) + Vite (PWA) | Ultra-fast build times, mobile-first responsive design, offline-capable service workers, "Add to Home Screen" capability on Android/iOS. *(scaffold + `vite-plugin-pwa` configured; pages/components pending — see docs/10 §5.2)* |
+| **Backend** | Node.js + Express | Highly popular, lightweight non-blocking I/O, rapid API development, strong ecosystem for JSON and REST APIs. *(delivered — Steps 1–5)* |
 | **Database** | PostgreSQL | Robust ACID-compliant relational database, perfect for foreign-key constraints across users, categories, departments, tickets, and comments. |
 | **Authentication** | JWT (JSON Web Tokens) + RBAC | Stateless, secure authentication with fine-grained Role-Based Access Control (`student`, `staff`, `hod`). |
-| **Photo Storage** | Cloudinary (Free Tier) | Scalable CDN-backed image uploads, automatic thumbnailing, responsive image delivery for issue evidence. |
+| **Photo Storage** | Cloudinary (Free Tier) | Scalable CDN-backed image uploads (server-mediated stream; transformations pending), responsive image delivery for issue evidence. |
 | **Notifications** | Nodemailer + Gmail SMTP | Simple, zero-cost transactional email delivery for MVP status changes and supervisor alerts. |
-| **Hosting** | Render / Railway (Backend) & Vercel / Netlify (Frontend) | Free-tier compatible cloud hosting with seamless continuous deployment from Git. |
+| **Hosting** | Render / Railway (Backend) & Vercel / Netlify (Frontend) | Free-tier compatible cloud hosting with continuous deployment from Git. *(target — no deploy manifests in repo yet; CI runs lint + app-load smoke on every PR, docs/09 §4)* |
 
 ---
 
@@ -86,6 +86,8 @@ flowchart TD
 
 - **Sprint Duration:** **10 Days** (Start: November 30, 2026 $\rightarrow$ Final Handover: December 10, 2026)
 - **Hard Delivery Deadline:** **December 10, 2026**
+
+> **Status note (as of December 22, 2026):** the original sprint window has passed and work continued past it. **Backend Steps 1–5 are delivered** (auth, tickets, staff/HOD, reports, email + SLA cron + rate limiting, CI, ESLint). **Frontend is at Step 1 scaffold** (`client/` has API layer + auth store; no pages/components yet — `App.jsx` blocker). **Deployment (Day 10) has not happened** — no Render/Vercel manifests in the repo. Track remaining work in docs/10 §5.2–5.4.
 
 ### Core Deliverables:
 1. **System Specifications & Architecture:** Complete HLD, LLD, Database Schema, API Contracts, Wireframes, and Security & Performance guidelines.
