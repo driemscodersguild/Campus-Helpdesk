@@ -18,7 +18,7 @@ const listActive = async () => {
 const findById = async (id) => {
   const { rows } = await query(
     `SELECT c.id, c.name, c.department_id, c.default_priority,
-            d.name AS department_name
+            d.name AS department_name, d.email AS department_email
        FROM ticket_categories c
        JOIN departments d ON d.id = c.department_id
       WHERE c.id = $1`,

@@ -18,4 +18,10 @@ const findById = async (id) => {
   return rows[0] || null;
 };
 
-module.exports = { findByEmail, findById };
+// Email fan-out helper for alerts (e.g. all HODs on reopen/SLA breach).
+const findEmailsByRole = async (role) => {
+  const { rows } = await query('SELECT email FROM users WHERE role = $1', [role]);
+  return rows.map((r) => r.email);
+};
+
+module.exports = { findByEmail, findById, findEmailsByRole };

@@ -2,6 +2,8 @@
 const ticketRepo = require('../repositories/ticket.repo');
 const userRepo = require('../repositories/user.repo');
 const notificationRepo = require('../repositories/notification.repo');
+const departmentRepo = require('../repositories/department.repo');
+const emailService = require('./email.service');
 const { uploadImage } = require('../config/cloudinary');
 const { routeTicket } = require('./routing.service');
 const { DAILY_TICKET_LIMIT } = require('../config/constants');
@@ -81,6 +83,15 @@ async function create(studentId, input, file) {
         message: `New ticket ${ticket.ticket_code} "${ticket.title}" routed to ${routing.departmentName}.`,
         type: 'INFO'
       });
+
+      // docs/02 §6: confirmation email to student + queue assignment to dept.
+      // Fire-and-forget — never blocks or fails the response.
+      const student = await userRepo.findById(studentId);
+      emailService.ticketCreated(student.email, student.full_name, ticket, routing.departmentName);
+      if (routing.departmentEmail) {
+        emailService.ticketAssigned(routing.departmentEmail, ticket, routing.departmentName);
+      }
+
       return { ticket, departmentName: routing.departmentName };
     } catch (err) {
       if (err.code !== '23505') throw err; // not a unique-violation → real error
@@ -200,6 +211,10 @@ async function updateStatus(user, id, { status: target, comment }) {
     type: 'STATUS_CHANGE'
   });
 
+  // docs/02 §6 row 2: status-change email to student (fire-and-forget).
+  const owner = await userRepo.findById(ticket.student_id);
+  emailService.statusChanged(owner.email, owner.full_name, ticket, target, actor.full_name);
+
   return {
     ticketId: updated.id,
     status: updated.status,
@@ -254,6 +269,15 @@ async function reopen(user, id, reason) {
     message: `Ticket ${ticket.ticket_code} was reopened by ${student.full_name}.`,
     type: 'STATUS_CHANGE'
   });
+
+  // docs/02 §6 row 3: reopen alert email to Staff & HOD (fire-and-forget).
+  const dept = await departmentRepo.findById(ticket.department_id);
+  const hodEmails = await userRepo.findEmailsByRole('hod');
+  emailService.ticketReopened(
+    [dept && dept.email, ...hodEmails].filter(Boolean),
+    ticket,
+    student.full_name
+  );
 
   return { ticketId: updated.id, status: updated.status, reopenCount: updated.reopen_count };
 }
