@@ -20,7 +20,13 @@ The frontend and backend are independent codebases. They communicate over **HTTP
 campus-helpdesk/                      # Root repository
 ├── .gitignore                        # Root gitignore (node_modules, .env, dist, etc.)
 ├── README.md                         # Project overview & sprint timeline
+├── .github/
+│   └── workflows/ci.yml              # CI gate: server lint + app-load smoke (docs/09 §4)
+├── tests/
+│   └── postman/
+│       └── SCENARIOS.md              # Postman scenario handoff to SK (docs/10 §5.3)
 ├── docs/                             # Design & planning docs (existing 01–11 + this guide)
+│   ├── README.md                     # Documentation index & reading paths
 │   ├── 01-introduction.md
 │   ├── 02-high-level-design.md
 │   ├── 03-low-level-design.md
@@ -37,43 +43,29 @@ campus-helpdesk/                      # Root repository
 │   ├── .env.example                  # VITE_API_URL, VITE_APP_NAME (never commit .env)
 │   ├── .gitignore                    # node_modules, .env, dist, .vscode, etc.
 │   ├── index.html
-│   ├── package.json
-│   ├── vite.config.js                # Vite + PWA plugin + proxy to localhost:5000
+│   ├── package.json                  # react, react-router-dom, zustand, axios, framer-motion
+│   ├── vite.config.js                # Vite + vite-plugin-pwa (manifest generated at build) + proxy
 │   ├── tailwind.config.js
 │   ├── postcss.config.js
-│   ├── public/
-│   │   ├── manifest.webmanifest      # PWA manifest (standalone, icons)
-│   │   └── sw.js                     # Service worker (offline cache)
 │   └── src/
-│       ├── main.jsx                  # React entry point
-│       ├── App.jsx                   # Route shell (public + protected + role guards)
-│       ├── index.css                 # Tailwind directives + base components
+│       ├── main.jsx                  # React entry point ⚠ imports ./App.jsx (pending — blocks build)
+│       ├── index.css                 # Tailwind directives + base styles
 │       ├── api/
-│       │   ├── axiosInstance.js      # Base URL + JWT interceptor + 401 logout
-│       │   └── endpoints.js          # All API path constants
-│       ├── components/
-│       │   ├── common/               # Button, Navbar, etc.
-│       │   ├── landing/              # Animated Hero section
-│       │   ├── student/              # ReportForm
-│       │   ├── staff/                # QueueCard
-│       │   └── hod/                  # OverdueBadge
-│       ├── pages/
-│       │   ├── LandingPage.jsx       # Public animated landing page
-│       │   ├── Login.jsx             # Public auth page
-│       │   ├── ReportTicket.jsx      # Protected: student reports issue
-│       │   ├── MyTickets.jsx         # Protected: student tracks tickets
-│       │   ├── StaffQueue.jsx        + Protected: staff department queue
-│       │   └── HODDashboard.jsx      + Protected: HOD oversight dashboard
-│       ├── routes/
-│       │   ├── PrivateRoute.jsx      # JWT auth guard
-│       │   ├── RoleGuard.jsx         # RBAC guard (student / staff / hod)
-│       │   └── AppRoutes.jsx         # Route path constants
+│       │   ├── axiosInstance.js      # Base URL + JWT interceptor + 401 logout ✅
+│       │   └── endpoints.js          # API path constants ✅ (partial: missing mark-read + CSV)
 │       ├── state/
-│       │   ├── authStore.js          # Zustand: session, token, logout (persisted)
-│       │   └── ticketStore.js        # Zustand: tickets cache, notification badge
+│       │   └── authStore.js          # Zustand: session, token, logout (persisted) ✅
 │       ├── utils/
-│       │   └── helpers.js            # formatDate, statusColor, roleLabel
-│       └── assets/                   # Images, icons
+│       │   └── helpers.js            # formatDate, statusColor, roleLabel ✅
+│       ├── App.jsx                   # Route shell (public + protected + role guards) ⏳ planned
+│       ├── components/               # ⏳ planned: common/, landing/, student/, staff/, hod/
+│       ├── pages/                    # ⏳ planned: LandingPage, Login, ReportTicket,
+│       │                             #   MyTickets, StaffQueue, HODDashboard
+│       ├── routes/                   # ⏳ planned: PrivateRoute, RoleGuard, AppRoutes
+│       ├── state/ticketStore.js      # ⏳ planned: tickets cache, notification badge
+│       └── assets/                   # ⏳ planned: images, icons
+│   # Note: there is NO client/public/ yet — manifest.webmanifest is defined inline in
+│   # vite.config.js and generated at build; icons /icon-192.png, /icon-512.png are pending.
 ├── server/                           # Node.js + Express (Backend)
 │   ├── .env.example                  # DATABASE_URL, JWT_SECRET, CLOUDINARY_*, SMTP_*
 │   ├── .gitignore                    # node_modules, .env, logs

@@ -1,7 +1,7 @@
 # Ticket-CRUD & Routing — Postman Scenarios Handoff (to SK)
 
 > **From:** Ankit (backend) · **For:** SK (backend testing) · **Covers:** docs/10 §5.1 Step 2 acceptance — *"created ticket lands in correct dept queue"*.
-> SK owns the collection itself (docs/12 §5.3); this file defines the requests, payloads, and expected results to encode. Export the final collection + environment to `tests/postman/` (docs/10 §5.3 Step 2).
+> SK owns the collection itself (docs/10 §5.3); this file defines the requests, payloads, and expected results to encode. Export the final collection + environment to `tests/postman/` (docs/10 §5.3 Step 2).
 
 ## Environment
 
@@ -28,7 +28,7 @@ Accounts: `aman.student@driems.edu.in` (student), `ramesh.it@driems.edu.in` (sta
 | B2 | `POST /tickets` `{title ≥5, description, room, categoryId: 2}` | **201**, `ticketCode`, `status: OPEN`; **DB: `department_id = 2` (IT)** |
 | B3 | Same with `categoryId: 5` | **201**, routed to Maintenance |
 | B4 | Safety category (name contains safety/fire/emergency) | 201, `priority: CRITICAL`, `isEscalated: true` |
-| B5 | Bad payload: title 3 chars / missing room / bad category | 422/400, `error.code = VALIDATION_ERROR` or `INVALID_CATEGORY`, `details[]` present |
+| B5 | Bad payload: title 3 chars / missing room / bad category | **400**, `error.code = VALIDATION_ERROR` or `INVALID_CATEGORY`, `details[]` present |
 | B6 | 6th ticket same student same day (after 5 creates) | **429**, standard envelope; rejected B5/413 requests must **not** consume quota |
 
 ## C. Read access & ownership
@@ -45,8 +45,9 @@ Accounts: `aman.student@driems.edu.in` (student), `ramesh.it@driems.edu.in` (sta
 
 | # | Request | Expect |
 |---|---|---|
-| D1 | Full legal chain `OPEN → ASSIGNED → IN_PROGRESS → RESOLVED → CLOSED` (staff/hod, then student closes) | 200 each step; final `CLOSED` |
-| D2 | `CLOSED → REOPENED` by student (reason ≥ 10 chars) | **200** (docs/06 §4.5) |
+| D1 | Legal chain `OPEN → ASSIGNED → IN_PROGRESS → RESOLVED` (staff/hod only) | 200 each step |
+| D1b | Try to set `CLOSED` via `PATCH /tickets/:id/status` | **400 VALIDATION_ERROR** — the status enum accepts only `ASSIGNED`/`IN_PROGRESS`/`RESOLVED` (no API sets `CLOSED` yet; seed it via SQL to test D2) |
+| D2 | `CLOSED → REOPENED` by student (reason ≥ 10 chars, SQL-seeded CLOSED row) | **200** (docs/06 §4.5) |
 | D3 | Illegal: `OPEN → RESOLVED`, `RESOLVED → ASSIGNED`, `CLOSED → IN_PROGRESS` | **409**, `ILLEGAL_TRANSITION`-style code |
 | D4 | `REOPENED → IN_PROGRESS` by staff | 200 |
 
@@ -55,7 +56,7 @@ Accounts: `aman.student@driems.edu.in` (student), `ramesh.it@driems.edu.in` (sta
 | # | Request | Expect |
 |---|---|---|
 | E1 | `GET /staff/tickets?status=OPEN` IT staff | 200, **IT dept tickets only** |
-| E2 | `PATCH /staff/tickets/:id` claim + status | 200, assignee set, status moved |
+| E2 | `PATCH /tickets/:id/status` claim + status (staff/hod) | 200, assignee set, status moved |
 | E3 | Maintenance staff reads/patches an IT ticket | **403** |
 | E4 | Student/anonymous hits `/staff/tickets` | 401/403 |
 
