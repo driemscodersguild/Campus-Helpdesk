@@ -236,7 +236,7 @@ CREATE INDEX idx_comments_ticket_created ON ticket_comments(ticket_id, created_a
 
 ## 4. Master Seed Data Script
 
-The seed script initializes **5 departments**, **15 categories**, **3 staff members**, **1 HOD**, and **1 sample student** to satisfy Step 1 of the handbook.
+The seed script initializes **5 departments**, **15 categories**, **3 staff members**, **1 HOD**, and **1 sample student** to satisfy Step 1 of the handbook. The canonical files live at `server/src/db/schema.sql` and `server/src/db/seed.sql`; both are applied idempotently by `node src/db/migrate.js` (`npm run migrate`), which guards with `to_regclass` so re-runs are safe.
 
 ```sql
 -- 1. SEED DEPARTMENTS (5)
@@ -249,13 +249,16 @@ INSERT INTO departments (id, name, description, email) VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- 2. SEED USERS (HOD, Staff, Student)
--- Default password for all seeded demo accounts is 'Driems@2026' (bcrypt hash provided below)
+-- Default password for all seeded demo accounts is 'Driems@2026'.
+-- The bcrypt hash below is the REAL hash from server/src/db/seed.sql (cost 10);
+-- copy-pasting this doc's SQL gives working logins. To rotate, regenerate with:
+--   node -e "console.log(require('bcrypt').hashSync('Driems@2026', 10))"
 INSERT INTO users (id, full_name, email, password_hash, role, department_id, phone_number) VALUES
-(1, 'Prof. S. K. Nayak', 'hod@driems.edu.in', '$2b$10$w8T9c0l20aR7v1U2P3nLye7c4F5k8H9o1p2q3r4s5t6u7v8w9x0y1', 'hod', NULL, '+919876543210'),
-(2, 'Ramesh Kumar (Tech)', 'ramesh.it@driems.edu.in', '$2b$10$w8T9c0l20aR7v1U2P3nLye7c4F5k8H9o1p2q3r4s5t6u7v8w9x0y1', 'staff', 2, '+919876543211'),
-(3, 'Bikash Mohanty (Plumbing/AC)', 'bikash.maint@driems.edu.in', '$2b$10$w8T9c0l20aR7v1U2P3nLye7c4F5k8H9o1p2q3r4s5t6u7v8w9x0y1', 'staff', 1, '+919876543212'),
-(4, 'Anita Sahoo (Admin)', 'anita.admin@driems.edu.in', '$2b$10$w8T9c0l20aR7v1U2P3nLye7c4F5k8H9o1p2q3r4s5t6u7v8w9x0y1', 'staff', 3, '+919876543213'),
-(5, 'Aman Verma (Student)', 'aman.student@driems.edu.in', '$2b$10$w8T9c0l20aR7v1U2P3nLye7c4F5k8H9o1p2q3r4s5t6u7v8w9x0y1', 'student', NULL, '+919876543214')
+(1, 'Prof. S. K. Nayak', 'hod@driems.edu.in', '$2b$10$JKNxsTrzE1bWS5LdMo4v/uqU5c1CD7Lsh2CQYuIRP037OM87ZPW7G', 'hod', NULL, '+919876543210'),
+(2, 'Ramesh Kumar (Tech)', 'ramesh.it@driems.edu.in', '$2b$10$JKNxsTrzE1bWS5LdMo4v/uqU5c1CD7Lsh2CQYuIRP037OM87ZPW7G', 'staff', 2, '+919876543211'),
+(3, 'Bikash Mohanty (Plumbing/AC)', 'bikash.maint@driems.edu.in', '$2b$10$JKNxsTrzE1bWS5LdMo4v/uqU5c1CD7Lsh2CQYuIRP037OM87ZPW7G', 'staff', 1, '+919876543212'),
+(4, 'Anita Sahoo (Admin)', 'anita.admin@driems.edu.in', '$2b$10$JKNxsTrzE1bWS5LdMo4v/uqU5c1CD7Lsh2CQYuIRP037OM87ZPW7G', 'staff', 3, '+919876543213'),
+(5, 'Aman Verma (Student)', 'aman.student@driems.edu.in', '$2b$10$JKNxsTrzE1bWS5LdMo4v/uqU5c1CD7Lsh2CQYuIRP037OM87ZPW7G', 'student', NULL, '+919876543214')
 ON CONFLICT (id) DO NOTHING;
 
 -- 3. SEED TICKET CATEGORIES (15)

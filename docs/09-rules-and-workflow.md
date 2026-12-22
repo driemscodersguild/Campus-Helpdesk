@@ -24,6 +24,7 @@
 | 7. Rate Limiting   | Enforce 5 tickets per student per day.    | Hard limit in backend. |
 | 8. Peer Approval   | Minimum 1 teammate review before merge.   | Cannot self-merge.     |
 | 9. Blocker Policy  | Stuck for > 4 hours? Escalate to senior.  | Max 4h solitary debug. |
+| 10. CI Code Gates  | PR must pass lint + app-load smoke CI.     | Zero ESLint errors.   |
 +--------------------+-------------------------------------------+------------------------+
 ```
 
@@ -101,7 +102,30 @@ git push -u origin feature/<task-name>
 
 ---
 
-## 4. Strict Merge & Cleanup Protocol
+## 4. Automated CI Code Gates (GitHub Actions)
+
+Every push to `main` and **every Pull Request** runs `.github/workflows/ci.yml`. A red CI run blocks the merge regardless of reviewer approval:
+
+| Gate | Command | Requirement |
+| :--- | :--- | :--- |
+| **Install** | `npm ci` (in `server/`) | Lockfile must be in sync. |
+| **Lint** | `npm run lint` | ESLint v9 flat config (`server/eslint.config.js`) — **zero errors**. |
+| **App-load smoke** | `node -e "require('./src/app')"` (with dummy env) | The Express app must import without throwing (catches broken requires/syntax). |
+
+Run the same gates locally before pushing:
+
+```bash
+cd server
+npm ci
+npm run lint      # must exit 0
+node -e "require('./src/app')"   # app-load smoke (set dummy DATABASE_URL/JWT_SECRET first)
+```
+
+> Tests (jest/supertest) are **not yet** part of CI — see docs/11. Adding `npm test` to this workflow is a pending Step 5 item.
+
+---
+
+## 5. Strict Merge & Cleanup Protocol
 
 1. **Squash and Merge Only:**
    - In the GitHub PR interface, **never** click standard "Create a merge commit".
@@ -118,7 +142,7 @@ git push -u origin feature/<task-name>
 
 ---
 
-## 5. Security & Credentials Directives
+## 6. Security & Credentials Directives
 
 1. **The `.env` Rule:**
    - The `.env` file containing database passwords, Cloudinary secrets, and JWT secrets **MUST NEVER BE COMMITTED**.
@@ -130,7 +154,7 @@ git push -u origin feature/<task-name>
 
 ---
 
-## 6. AI Agent Operating Constraints (Mandatory for AI Assistants)
+## 7. AI Agent Operating Constraints (Mandatory for AI Assistants)
 
 Any AI assistant or autonomous coding agent (Antigravity, Cursor, Copilot, Claude Code, etc.) operating on this repository **MUST** adhere to the following rules:
 
@@ -145,7 +169,7 @@ Any AI assistant or autonomous coding agent (Antigravity, Cursor, Copilot, Claud
 
 ---
 
-## 7. Escalation & Code Review Culture
+## 8. Escalation & Code Review Culture
 
 - **The 4-Hour Rule:** If any developer (especially 1st-year students SK and Gourav) is stuck on a bug or blocker for more than **4 hours (half a day)**, they are required to stop solitary debugging and ping their senior mentor (Ankit or Pragyan).
 - **Constructive Reviews:** Reviewers must be kind, clear, and specific. Explain *why* a change is suggested and provide code examples where applicable.

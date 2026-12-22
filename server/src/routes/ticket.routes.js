@@ -3,6 +3,7 @@ const router = require('express').Router();
 const validate = require('../middlewares/validate.middleware');
 const authenticate = require('../middlewares/auth.middleware');
 const requireRole = require('../middlewares/role.middleware');
+const { uploadPhoto } = require('../middlewares/upload.middleware');
 const {
   ticketCreateSchema,
   ticketListQuerySchema,
@@ -17,6 +18,7 @@ router.post(
   '/',
   authenticate,
   requireRole('student'),
+  uploadPhoto, // multipart photo (optional) — JSON bodies pass through
   validate(ticketCreateSchema),
   ticketController.create
 );

@@ -21,6 +21,7 @@ This documentation suite covers every architectural, design, database, API, secu
 | **09** | **Strict Rules & Protocol** | [09-rules-and-workflow.md](file:///c:/Users/ankit/OneDrive/Documents/GitHub/Campus-Helpdesk/docs/09-rules-and-workflow.md) | **Non-negotiable engineering rules & AI agent constraints:** PR limit strictly < 300 changed lines, no direct push to main, Squash and Merge only, mandatory branch deletion, and zero credentials in git. |
 | **10** | **Team Tasks & Roadmap** | [10-team-tasks-and-roadmap.md](file:///c:/Users/ankit/OneDrive/Documents/GitHub/Campus-Helpdesk/docs/10-team-tasks-and-roadmap.md) | **10-Day Sprint Calendar (Nov 30 – Dec 10, 2026)** with hard daily deadlines, 4-member role distribution (Ankit, Pragyan, SK, Gourav), senior-junior mentorship pairings, mid-sprint rotation, and Step 1-6 member-wise TODO checklists. |
 | **11** | **Testing & Learning Guide** | [11-testing-resources-guide.md](file:///c:/Users/ankit/OneDrive/Documents/GitHub/Campus-Helpdesk/docs/11-testing-resources-guide.md) | Curated testing tutorials, guides, and practical code snippets for **SK** (Postman, Supertest, Ethereal Email) and **Gourav** (Chrome DevTools, 60fps Framer Motion profiling, Lighthouse PWA, Usability testing). |
+| **12** | **Project Structure Guide** | [12-project-structure-guide.md](file:///c:/Users/ankit/OneDrive/Documents/GitHub/Campus-Helpdesk/docs/12-project-structure-guide.md) | Folder layout for `server/` and `client/`, module responsibilities, and file-placement rules for every team member. |
 
 ---
 

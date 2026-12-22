@@ -345,8 +345,17 @@
 
 ---
 
-### 6.2. Download Monthly Performance Report (CSV)
+### 6.2. Monthly Performance Report (HOD)
+Two routes (JSON for dashboards, CSV for download):
+
+**JSON aggregation**
 - **Method / Route:** `GET /admin/reports/monthly`
+- **Access:** Protected (`hod` only)
+- **Query Parameters:** `year=2026`, `month=11` (default: current period)
+- **Response Body (200 OK):** `{ period, summary: { total, counts, avgResolutionHours, slaBreached, slaBreachPct }, departments: [{ departmentName, total, resolved, avgResolutionHours, slaBreached }] }`
+
+**CSV download**
+- **Method / Route:** `GET /admin/reports/monthly/csv`
 - **Access:** Protected (`hod` only)
 - **Query Parameters:** `year=2026`, `month=11`
 - **Response Headers:**

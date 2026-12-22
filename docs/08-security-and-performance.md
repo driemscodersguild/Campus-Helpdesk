@@ -8,7 +8,7 @@ Campus Helpdesk handles student reports, infrastructure vulnerability reports (e
 flowchart TD
     subgraph ClientPerimeter["Client Boundary"]
         InputSanitizer["XSS Sanitization & Zod Schemas"]
-        SecureStorage["HttpOnly Cookies / Memory JWT"]
+        SecureStorage["Bearer JWT in localStorage\n(Zustand persist — HttpOnly cookies planned)"]
     end
 
     subgraph NetworkPerimeter["Network & Gateway Boundary"]
@@ -25,7 +25,7 @@ flowchart TD
 
     subgraph DataPerimeter["Database Boundary"]
         PreparedStmts["Parameterized SQL Queries (Zero SQL Injection)"]
-        AuditLogging["Immutable Status Audit Logs"]
+        AuditLogging["Immutable Status Audit Logs\n(Planned — no audit table yet)"]
     end
 
     InputSanitizer --> CORSGuard --> RateLimiter --> HelmetHeaders --> AuthGuard --> RBAC --> FileInspector --> PreparedStmts --> AuditLogging
@@ -38,16 +38,16 @@ flowchart TD
 ### 2.1. JWT Token Security
 - Tokens are signed using **HMAC SHA-256 (`HS256`)** with a minimum 256-bit cryptographically random secret (`JWT_SECRET`).
 - Token Expiry: **7 days** for mobile PWA session persistence, with mandatory re-authentication if credentials change.
-- Payload includes only non-sensitive identifiers:
+- Payload includes only non-sensitive identifiers (matches `src/utils/token.util.js` — `sub` is the user ID per the JWT standard):
   ```json
   {
-    "userId": 5,
+    "sub": 5,
     "role": "student",
-    "departmentId": null,
     "iat": 1795863600,
     "exp": 1796468400
   }
   ```
+  `departmentId` is intentionally **not** in the token: services that need the caller's department (staff queue scoping, reopen checks) fetch the profile from the DB, so role/department changes take effect immediately.
 
 ### 2.2. Role-Based Route Authorization Matrix
 Every protected endpoint strictly enforces role constraints via the `requireRole` middleware:
@@ -56,25 +56,31 @@ Every protected endpoint strictly enforces role constraints via the `requireRole
 | :--- | :---: | :---: | :---: | :--- |
 | `POST /tickets` | Yes | No | No | `requireRole(['student'])` |
 | `GET /tickets` (Self) | Yes | No | No | `requireRole(['student'])` |
-| `GET /tickets/:id` | If Owner | If Same Dept | Yes | `verifyTicketAccess` |
-| `POST /tickets/:id/reopen` | If Owner | No | Yes | `verifyTicketAccess` |
+| `GET /tickets/:id` | If Owner | If Same Dept | Yes | `getAccessibleTicket` (service-level check) |
+| `POST /tickets/:id/comments` | If Owner | If Same Dept | Yes | `getAccessibleTicket` (service-level check) |
+| `POST /tickets/:id/reopen` | If Owner | No | No | `requireRole(['student'])` + owner check |
 | `PATCH /tickets/:id/status` | No | If Same Dept | Yes | `requireRole(['staff', 'hod'])` |
 | `GET /staff/tickets` | No | Yes | Yes | `requireRole(['staff', 'hod'])` |
 | `GET /admin/tickets` | No | No | Yes | `requireRole(['hod'])` |
 | `GET /admin/reports/monthly` | No | No | Yes | `requireRole(['hod'])` |
+| `GET /admin/reports/monthly/csv` | No | No | Yes | `requireRole(['hod'])` |
+| `GET /categories` | Yes | Yes | Yes | Public (no auth required) |
+| `GET /notifications` | Yes | Yes | Yes | `authenticate` only |
+
+> Note: ticket access for detail/comments is enforced in the **service layer** (`getAccessibleTicket()` in `services/ticket.service.js`), not by a route middleware. Reopen is student-only — staff and HOD receive `403`.
 
 ---
 
 ## 3. Rate Limiting & Abuse Prevention
 
 ### 3.1. Daily Student Ticket Quota
-- **Rule:** Maximum **5 tickets per student per calendar day**.
-- **Implementation:** Checked before file upload or database insertion via indexed SQL query:
+- **Rule:** Maximum **5 tickets per student per calendar day** (current calendar day since local midnight).
+- **Implementation:** A **service-level check** inside `services/ticket.service.js` (not a middleware), run after Zod validation and before file upload or database insertion, via indexed SQL query with a JS midnight timestamp parameter:
   ```sql
   SELECT COUNT(*) FROM tickets 
-  WHERE student_id = $1 AND created_at >= CURRENT_DATE;
+  WHERE student_id = $1 AND created_at >= $2;  -- $2 = start of today (app timezone)
   ```
-- Exceeding limit returns `429 Too Many Requests`.
+- Exceeding limit returns `429 Too Many Requests` with code `DAILY_LIMIT_REACHED` and message `Daily ticket limit reached (5 tickets/day)`. The limit is configurable via `DAILY_TICKET_LIMIT` (default `5`).
 
 ### 3.2. Login Brute-Force Protection
 - Using `express-rate-limit`:
@@ -90,10 +96,10 @@ Every protected endpoint strictly enforces role constraints via the `requireRole
 - HTML tags and script injections are stripped from `title`, `description`, and `comment` fields to neutralize Cross-Site Scripting (XSS).
 
 ```javascript
-const createTicketSchema = z.object({
+const ticketCreateSchema = z.object({
   title: z.string().trim().min(5).max(150),
   description: z.string().trim().min(10).max(2000),
-  room: z.string().trim().min(2).max(80),
+  room: z.string().trim().min(2).max(50),
   categoryId: z.coerce.number().int().positive()
 });
 ```
@@ -102,34 +108,38 @@ const createTicketSchema = z.object({
 
 ## 5. File Upload Security (Cloudinary)
 
-1. **Memory Storage:** Uploads are streamed through Node.js RAM buffers via Multer; no files are saved to the server's local disk.
-2. **MIME Verification:** Only `image/jpeg`, `image/png`, and `image/webp` are permitted. Executables (`.exe`, `.sh`), scripts (`.js`, `.php`), and HTML are rejected immediately.
-3. **File Size Limit:** Capped at **5 MB**.
-4. **Cloudinary Transformation:** Images are sanitized, stripped of EXIF metadata (protecting student GPS privacy), compressed, and delivered over HTTPS via Cloudinary CDN.
+1. **Memory Storage:** Uploads are streamed through Node.js RAM buffers via Multer; no files are saved to the server's local disk. Non-multipart (plain JSON) requests pass through untouched.
+2. **MIME Verification:** Only `image/jpeg`, `image/png`, and `image/webp` are permitted. Executables (`.exe`, `.sh`), scripts (`.js`, `.php`), and HTML are rejected immediately (`415 Unsupported Media Type`).
+3. **Magic-Byte Content Sniff:** After the MIME check, the first bytes of the buffer are inspected for real JPEG/PNG/WebP signatures — a `.exe` renamed to `.png` is rejected (`415`).
+4. **File Size Limit:** Capped at **5 MB** (`413 Payload Too Large`).
+5. **Delivery:** Photos are stored in the Cloudinary `campus-helpdesk/tickets` folder and served over HTTPS via the Cloudinary CDN. *Planned (not yet applied):* EXIF metadata stripping (student GPS privacy) and compression/transformation on upload.
 
 ---
 
 ## 6. Secrets Management & Environment Isolation
 
 - **Absolute Rule:** Passwords, JWT secrets, database connection strings, and Cloudinary keys are **never** committed to version control.
-- Project uses `dotenv` locally with `.env` added to `.gitignore`.
-- An audited `.env.example` file is maintained in the repository root.
+- Project uses `dotenv` locally with `.env` added to `.gitignore` (both root and per-package ignores).
+- Audited `.env.example` templates are maintained in **`server/.env.example`** and **`client/.env.example`** (there is no root-level `.env.example`).
 
 ```bash
-# .env.example template
-NODE_ENV=development
+# server/.env.example template (actual tracked file)
 PORT=5000
-DATABASE_URL=postgresql://user:password@localhost:5432/campus_helpdesk
-JWT_SECRET=super_secret_jwt_random_key_min_32_chars
-CLOUDINARY_CLOUD_NAME=driems-helpdesk
-CLOUDINARY_API_KEY=123456789012345
-CLOUDINARY_API_SECRET=your_api_secret_here
+NODE_ENV=development
+FRONTEND_URL=http://localhost:5173
+DATABASE_URL=postgresql://user:pass@host:5432/dbname
+JWT_SECRET=replace_with_strong_secret
+JWT_EXPIRES_IN=7d
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
-SMTP_USER=campushelpdesk.driems@gmail.com
-SMTP_PASS=google_app_password_here
-FRONTEND_URL=http://localhost:5173
+SMTP_USER=
+SMTP_PASS=
 ```
+
+> Cloudinary and SMTP values are intentionally left **blank** in the committed template; each developer fills their own credentials locally.
 
 ---
 
@@ -153,11 +163,11 @@ To maintain sub-20ms query response times under high concurrency:
     connectionString: process.env.DATABASE_URL,
     max: 10,               // Max concurrent connections
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 2000
+    connectionTimeoutMillis: 10000  // 10s per docs/10 §5.1 step 1 (cold free-tier pools)
   });
   ```
 
 ### 7.3. Frontend PWA Optimization
-1. **Code Splitting:** Dynamic `React.lazy()` imports for Staff and HOD dashboard bundles. Students on mobile only download the lightweight student shell (~120KB gzipped).
-2. **Cloudinary Dynamic Resizing:** Ticket thumbnails request `w_400,h_300,c_fill,q_auto,f_auto` to save student mobile cellular data.
-3. **PWA Service Worker:** Cache-first strategy for UI icons, stylesheets, and fonts ensures the user interface renders instantly even with high latency campus Wi-Fi.
+1. **Code Splitting:** *Planned — not yet implemented.* Dynamic `React.lazy()` imports for Staff and HOD dashboard bundles (the client currently has no dashboard pages; see docs/12).
+2. **Cloudinary Dynamic Resizing:** *Planned — not yet applied.* Ticket thumbnails should request `w_400,h_300,c_fill,q_auto,f_auto` to save student mobile cellular data; uploads currently run without transformations.
+3. **PWA Service Worker:** `vite-plugin-pwa` is configured with Network-First caching for API requests (`vite.config.js`). Cache-first icon/asset caching is pending — PWA icon assets are not yet in the repo.
