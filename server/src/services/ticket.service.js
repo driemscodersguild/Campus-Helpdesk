@@ -18,7 +18,6 @@ const generateCode = async () => {
   const year = new Date().getFullYear();
   let seq = (await ticketRepo.countAll()) + 1;
   for (let i = 0; i < 20; i += 1) {
-    // eslint-disable-next-line no-await-in-loop
     const code = `TKT-${year}-${String(seq).padStart(4, '0')}`;
     // eslint-disable-next-line no-await-in-loop
     if (!(await ticketRepo.ticketCodeExists(code))) return code;
@@ -77,6 +76,7 @@ async function create(studentId, input, file) {
         isEscalated: routing.isEscalated
       });
       // In-app alert to dept staff + HOD (docs/02 §4, docs/03 LLD pattern).
+      // eslint-disable-next-line no-await-in-loop
       await notificationRepo.insertForDept(routing.departmentId, {
         ticketId: ticket.id,
         title: 'New Ticket in Your Department',
@@ -86,6 +86,7 @@ async function create(studentId, input, file) {
 
       // docs/02 §6: confirmation email to student + queue assignment to dept.
       // Fire-and-forget — never blocks or fails the response.
+      // eslint-disable-next-line no-await-in-loop
       const student = await userRepo.findById(studentId);
       emailService.ticketCreated(student.email, student.full_name, ticket, routing.departmentName);
       if (routing.departmentEmail) {

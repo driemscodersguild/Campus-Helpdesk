@@ -9,7 +9,7 @@ const loginLimiter = rateLimit({
   limit: 10,
   standardHeaders: true, // draft-6 RateLimit-* headers
   legacyHeaders: false,
-  handler: (req, res) => // eslint-disable-line no-unused-vars
+  handler: (req, res) =>
     failure(res, 429, 'RATE_LIMITED', 'Too many login attempts. Try again after 15 minutes.')
 });
 
