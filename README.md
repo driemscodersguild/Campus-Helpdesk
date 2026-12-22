@@ -79,6 +79,7 @@ Complete engineering, design, and operational documents are available in the [`d
 9. [09. Team Rules & Git Workflow](file:///c:/Users/ankit/OneDrive/Documents/GitHub/Campus-Helpdesk/docs/09-rules-and-workflow.md) — PR rules (< 300 lines, 1 review), `.env` policy, git branch commands, and review culture.
 10. [10. Team Tasks & Roadmap](file:///c:/Users/ankit/OneDrive/Documents/GitHub/Campus-Helpdesk/docs/10-team-tasks-and-roadmap.md) — Member-wise TODO checklists for Ankit, Pragyan, SK, and Gourav across Steps 1–5.
 11. [11. Testing & Learning Guide](file:///c:/Users/ankit/OneDrive/Documents/GitHub/Campus-Helpdesk/docs/11-testing-resources-guide.md) — Practical testing tutorials and code examples for SK (Backend testing/Postman) and Gourav (Frontend testing/DevTools/Lighthouse).
+12. [12. Project Structure Guide](file:///c:/Users/ankit/OneDrive/Documents/GitHub/Campus-Helpdesk/docs/12-project-structure-guide.md) — Folder layout for `server/` and `client/`, module responsibilities, and file-placement rules.
 
 ---
 

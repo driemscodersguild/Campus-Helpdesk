@@ -38,16 +38,16 @@ flowchart TD
 ### 2.1. JWT Token Security
 - Tokens are signed using **HMAC SHA-256 (`HS256`)** with a minimum 256-bit cryptographically random secret (`JWT_SECRET`).
 - Token Expiry: **7 days** for mobile PWA session persistence, with mandatory re-authentication if credentials change.
-- Payload includes only non-sensitive identifiers:
+- Payload includes only non-sensitive identifiers (matches `src/utils/token.util.js` — `sub` is the user ID per the JWT standard):
   ```json
   {
-    "userId": 5,
+    "sub": 5,
     "role": "student",
-    "departmentId": null,
     "iat": 1795863600,
     "exp": 1796468400
   }
   ```
+  `departmentId` is intentionally **not** in the token: services that need the caller's department (staff queue scoping, reopen checks) fetch the profile from the DB, so role/department changes take effect immediately.
 
 ### 2.2. Role-Based Route Authorization Matrix
 Every protected endpoint strictly enforces role constraints via the `requireRole` middleware:
@@ -153,7 +153,7 @@ To maintain sub-20ms query response times under high concurrency:
     connectionString: process.env.DATABASE_URL,
     max: 10,               // Max concurrent connections
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 2000
+    connectionTimeoutMillis: 10000  // 10s per docs/10 §5.1 step 1 (cold free-tier pools)
   });
   ```
 
