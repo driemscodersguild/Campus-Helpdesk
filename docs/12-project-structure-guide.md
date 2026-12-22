@@ -69,50 +69,61 @@ campus-helpdesk/                      # Root repository
 ├── server/                           # Node.js + Express (Backend)
 │   ├── .env.example                  # DATABASE_URL, JWT_SECRET, CLOUDINARY_*, SMTP_*
 │   ├── .gitignore                    # node_modules, .env, logs
+│   ├── eslint.config.js              # ESLint v9 flat config (CI gate, docs/09 §4)
 │   ├── package.json                  # express, pg, zod, cloudinary, nodemailer, node-cron, etc.
-│   ├── server.js                     # Entry point (HTTP listener + graceful shutdown)
+│   ├── server.js                     # Entry point (HTTP listener + SLA cron start/stop + graceful shutdown)
 │   └── src/
-│       ├── app.js                    # Express app config (middleware, route mounting)
+│       ├── app.js                    # Express app config (helmet, CORS, route mounting under /api/v1)
 │       ├── config/
 │       │   ├── db.js                 # pg.Pool connection to PostgreSQL
 │       │   ├── cloudinary.js         # Cloudinary upload config
 │       │   ├── mailer.js             # Nodemailer Gmail SMTP transporter
-│       │   └── constants.js          # Status enums, role names, SLA interval
+│       │   └── constants.js          # Status enums, role names, SLA interval, API_PREFIX
 │       ├── routes/
-│       │   ├── auth.routes.js        # POST /auth/login, /auth/register, GET /auth/me
-│       │   ├── ticket.routes.js      # Ticket CRUD, comments, reopen
-│       │   ├── staff.routes.js       # Queue, claim, status update
-│       │   ├── admin.routes.js       # HOD dashboard, CSV export
-│       │   └── notification.routes.js # Notification list
+│       │   ├── auth.routes.js        # POST /auth/login (rate-limited), GET /auth/me
+│       │   ├── category.routes.js    # GET /categories
+│       │   ├── ticket.routes.js      # Ticket create/list/detail, status, comments, reopen
+│       │   ├── staff.routes.js       # GET /staff/tickets (department queue)
+│       │   ├── admin.routes.js       # GET /admin/tickets (HOD dashboard)
+│       │   ├── report.routes.js      # GET /admin/reports/monthly (+ /csv)
+│       │   └── notification.routes.js # Notification list, mark-as-read
 │       ├── controllers/
 │       │   ├── auth.controller.js
 │       │   ├── ticket.controller.js
 │       │   ├── staff.controller.js
 │       │   ├── admin.controller.js
-│       │   └── notification.controller.js
+│       │   ├── category.controller.js
+│       │   ├── notification.controller.js
+│       │   └── report.controller.js
 │       ├── services/
 │       │   ├── auth.service.js
-│       │   ├── ticket.service.js
+│       │   ├── ticket.service.js     # create/list/detail/status/comments/reopen + 5/day quota
 │       │   ├── routing.service.js    # Category → department auto-routing
 │       │   ├── notification.service.js
-│       │   ├── email.service.js      # Nodemailer transactional templates
-│       │   └── report.service.js     # Monthly CSV export logic
+│       │   └── email.service.js      # Nodemailer transactional templates
 │       ├── repositories/
 │       │   ├── user.repo.js          # Direct SQL queries for users
 │       │   ├── ticket.repo.js        # Direct SQL queries for tickets
 │       │   ├── department.repo.js    # Direct SQL queries for departments
 │       │   ├── category.repo.js      # Direct SQL queries for categories
-│       │   └── notification.repo.js  # Direct SQL queries for notifications
+│       │   ├── notification.repo.js  # Direct SQL queries for notifications
+│       │   └── report.repo.js        # Monthly report aggregations
 │       ├── middlewares/
 │       │   ├── auth.middleware.js    # JWT validation & attach user to req
 │       │   ├── role.middleware.js    # RBAC guards (student, staff, hod)
-│       │   ├── rateLimiter.middleware.js # 5 tickets / student / day
-│       │   ├── upload.middleware.js  # Multer memory buffer (photo, 5MB, image/*)
+│       │   ├── validate.middleware.js # Zod schema validation (body/query/params)
+│       │   ├── loginRateLimiter.middleware.js # 10 logins / 15min / IP
+│       │   ├── upload.middleware.js  # Multer memory buffer (photo, 5MB, magic-byte sniff)
 │       │   └── errorHandler.middleware.js # Centralized JSON error envelope
 │       ├── cron/
-│       │   └── slaWatcher.job.js     # node-cron: every 30 min, 48h overdue monitor
+│       │   └── slaWatcher.job.js     # node-cron: boot sweep + every 30 min, 48h overdue monitor
+│       ├── db/
+│       │   ├── schema.sql            # 6-table DDL + indexes (docs/05 §2-3)
+│       │   ├── seed.sql              # 5 depts, 15 categories, 5 demo users (docs/05 §4)
+│       │   └── migrate.js            # Idempotent applier (npm run migrate)
 │       └── utils/
 │           ├── token.util.js         # JWT sign / verify
+│           ├── response.util.js      # Standard success/error envelope builders
 │           ├── validation.schemas.js # Zod validation schemas (all inputs)
 │           └── csvExporter.util.js   # CSV generation for HOD reports
 ```
@@ -126,7 +137,7 @@ Every request flows through these layers to keep concerns isolated and testable:
 ```
 HTTP Request
     ↓
-routes/*.routes.js          ← Route definition + middleware (auth, role, rate limit, upload)
+routes/*.routes.js          ← Route definition + middleware (auth, role, validation, login rate-limit, upload)
     ↓
 controllers/*.controller.js ← HTTP request/response handling (req/res only, no business logic)
     ↓
@@ -149,10 +160,12 @@ PostgreSQL
 
 ## 3. Frontend Structure (React 18 + Vite PWA)
 
-- **PWA shell** configured in `vite.config.js` with `vite-plugin-pwa` + `manifest.webmanifest`.
+> **Status:** the items below are the target design. Implemented today: `main.jsx`, `index.css`, `api/axiosInstance.js`, `api/endpoints.js` (partial), `state/authStore.js`, `utils/helpers.js`. Router, pages, components, `ticketStore`, and PWA assets are pending (docs/10 §5.2).
+
+- **PWA shell** configured in `vite.config.js` with `vite-plugin-pwa` — `manifest.webmanifest` is **generated at build** (no `public/` dir yet; icon assets pending).
 - **Offline-first** static assets via Workbox; API requests use NetworkFirst caching.
-- **Routing:** React Router v6 with `PrivateRoute` (auth) and `RoleGuard` (RBAC).
-- **State:** Zustand (`authStore` persisted to localStorage, `ticketStore` for cache).
+- **Routing:** React Router v6 with `PrivateRoute` (auth) and `RoleGuard` (RBAC) *(planned)*.
+- **State:** Zustand (`authStore` persisted to localStorage; `ticketStore` for cache — planned).
 - **Styling:** Tailwind CSS + Framer Motion animations.
 - **API layer:** Axios instance with automatic JWT injection and 401 → logout.
 
@@ -175,8 +188,8 @@ Each app has its own `.env.example`. Developers copy to `.env` locally; **never 
 
 **`client/.env.example`:**
 ```
-VITE_API_URL=http://localhost:5000/api
-VITE_APP_NAME=Campus Helpdesk
+VITE_API_URL=http://localhost:5000/api/v1
+VITE_APP_NAME=DRIEMS Campus Helpdesk
 ```
 
 **`server/.env.example`:**
