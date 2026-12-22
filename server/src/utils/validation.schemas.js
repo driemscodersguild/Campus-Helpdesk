@@ -63,6 +63,13 @@ const adminQuerySchema = z.object({
   isOverdue: z.enum(['true', 'false']).optional()
 });
 
+// GET /admin/reports/monthly query params (docs/06 §6.2): year, month.
+// Defaults to the current period so the dashboard works without params.
+const reportQuerySchema = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).default(() => new Date().getFullYear()),
+  month: z.coerce.number().int().min(1).max(12).default(() => new Date().getMonth() + 1)
+});
+
 module.exports = {
   loginSchema,
   ticketCreateSchema,
@@ -73,5 +80,6 @@ module.exports = {
   ticketListQuerySchema,
   staffQueueQuerySchema,
   notificationListQuerySchema,
-  adminQuerySchema
+  adminQuerySchema,
+  reportQuerySchema
 };
