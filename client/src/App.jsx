@@ -11,6 +11,7 @@ const ReportTicket = lazy(() => import('./pages/ReportTicket'));
 const MyTickets = lazy(() => import('./pages/MyTickets'));
 const StaffQueue = lazy(() => import('./pages/StaffQueue'));
 const HODDashboard = lazy(() => import('./pages/HODDashboard'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 export default function App() {
   return (
@@ -25,7 +26,7 @@ export default function App() {
           <Route path="/my-tickets" element={<PrivateRoute><RoleGuard allowedRoles={['student']}><MyTickets /></RoleGuard></PrivateRoute>} />
           <Route path="/staff/queue" element={<PrivateRoute><RoleGuard allowedRoles={['staff', 'hod']}><StaffQueue /></RoleGuard></PrivateRoute>} />
           <Route path="/admin/dashboard" element={<PrivateRoute><RoleGuard allowedRoles={['hod']}><HODDashboard /></RoleGuard></PrivateRoute>} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
     </BrowserRouter>
