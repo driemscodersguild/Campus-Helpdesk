@@ -2,6 +2,8 @@ import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import PrivateRoute from './routes/PrivateRoute';
 import RoleGuard from './routes/RoleGuard';
+import ErrorBoundary from './components/common/ErrorBoundary';
+import OfflineBanner from './components/common/OfflineBanner';
 
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const Login = lazy(() => import('./pages/Login'));
@@ -12,7 +14,9 @@ const HODDashboard = lazy(() => import('./pages/HODDashboard'));
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <ErrorBoundary>
+      <OfflineBanner />
+      <BrowserRouter>
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading DRIEMS Campus Helpdesk...</div>}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
@@ -25,5 +29,6 @@ export default function App() {
         </Routes>
       </Suspense>
     </BrowserRouter>
+    </ErrorBoundary>
   );
 }
