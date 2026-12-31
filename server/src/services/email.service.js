@@ -5,8 +5,25 @@ const { sendMail } = require('../config/mailer');
 
 const FRONTEND = process.env.FRONTEND_URL || 'http://localhost:5173';
 
+// Structured error label for SK regression debugging
+const ERROR_LABELS = {
+  TICKET_CREATED: 'ticket-created',
+  TICKET_ASSIGNED: 'ticket-assigned',
+  STATUS_CHANGED: 'status-changed',
+  TICKET_REOPENED: 'ticket-reopened',
+  SLA_BREACH: 'sla-breach',
+};
+
 const dispatch = (label, mail) => {
-  sendMail(mail).catch((err) => console.error(`[email] ${label} failed:`, err.message));
+  const errorLabel = ERROR_LABELS[label] || label;
+  sendMail(mail).catch((err) => {
+    console.error(`[email] ${errorLabel} failed:`, {
+      message: err.message,
+      code: err.code,
+      command: err.command,
+      response: err.response,
+    });
+  });
 };
 
 const footer = (ticket) =>
